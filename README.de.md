@@ -193,6 +193,12 @@ Mehrere Testimonials:
 
 Falls [SuluTweaksBundle](https://github.com/manuxi/SuluTweaksBundle) installiert ist, kann die Sternebewertungsanzeige in Admin-Listen aktiviert werden. Siehe [Admin-Listen-Dokumentation](docs/admin-list.de.md).
 
+### Dashboard-Kachel
+
+Mit [SuluDashboardBundle](https://github.com/manuxi/SuluDashboardBundle) zeigt das Dashboard die Kachel **Bewertungen**: die Zahl der veröffentlichten Testimonials je Sterne (höchste Bewertung zuerst) und darunter die Zahl der unveröffentlichten, mit Link zur Testimonial-Liste. Die Kachel steht in der schmalen Spalte, folgt der Sprache der Toolbar und erscheint nur für Benutzer mit dem Recht „Ansehen“ für Testimonials. Ohne das Dashboard-Bundle wird nichts geladen und nichts verlangt (`composer suggest`).
+
+Screenshot-Bedarf: Dashboard mit der Kachel „Bewertungen“ (`docs/img/dashboard-ratings.de.png`).
+
 ## 👩‍🍳 Mitwirken
 
 Beiträge sind willkommen! Issues und Pull Requests können gerne eingereicht werden.

@@ -1,0 +1,6 @@
+services:
+    Manuxi\SuluTestimonialsBundle\Dashboard\RatingsWidget:
+        autoconfigure: true
+        arguments:
+            $repository: '@Manuxi\SuluTestimonialsBundle\Repository\TestimonialRepository'
+            $maxRating: '%sulu_testimonials.rating.max_value%'

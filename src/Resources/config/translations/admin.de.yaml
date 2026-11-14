@@ -44,6 +44,10 @@ sulu_testimonials:
         change_author: "Autor-Information anpassen"
         created_changed: "Erstellungs- und Änderungsinformationen"
 
+    # Dashboard tile
+    dashboard_ratings: "Bewertungen"
+    dashboard_unpublished: "Unveröffentlicht"
+
     # Rating values (text format)
     rates:
         default:

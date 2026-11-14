@@ -48,6 +48,11 @@ class SuluTestimonialsExtension extends Extension implements PrependExtensionInt
             $yamlLoader->load('services-automation.yaml');
         }
 
+        // dashboard tile, only if manuxi/sulu-dashboard-bundle is installed (optional, see composer "suggest")
+        if (ContainerBuilder::willBeAvailable('manuxi/sulu-dashboard-bundle', 'Manuxi\SuluDashboardBundle\Widget\DashboardWidgetInterface', ['manuxi/sulu-testimonials-bundle'])) {
+            $yamlLoader->load('dashboard.yaml');
+        }
+
         $this->configurePersistence($config['objects'], $container);
 
         // PersistenceExtensionTrait creates EntityManager/ClassMetadata repositories,

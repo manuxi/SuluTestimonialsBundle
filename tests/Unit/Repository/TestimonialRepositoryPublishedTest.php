@@ -67,4 +67,14 @@ class TestimonialRepositoryPublishedTest extends TestCase
         $this->assertStringContainsString('dimensionContent.locale = :publishedLocale', $dql);
         $this->assertStringNotContainsString('workflowPlace', $dql);
     }
+
+    public function testCountUnpublishedLooksForDraftsWithoutLiveRow(): void
+    {
+        $this->assertSame(3, $this->repository->countUnpublished('de'));
+
+        $dql = (string) $this->dql;
+        $this->assertMatchesRegularExpression('/NOT\s*\(?\s*EXISTS/', $dql);
+        $this->assertStringContainsString('live.stage = :liveStage', $dql);
+        $this->assertStringContainsString('draft.stage = :draftStage', $dql);
+    }
 }

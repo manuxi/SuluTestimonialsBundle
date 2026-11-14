@@ -40,7 +40,8 @@
         "phpspec/prophecy-phpunit": "^2.4"
     },
     "suggest": {
-        "sulu/automation-bundle": "Allows scheduling automated publish/unpublish tasks for testimonials."
+        "sulu/automation-bundle": "Allows scheduling automated publish/unpublish tasks for testimonials.",
+        "manuxi/sulu-dashboard-bundle": "Shows the ratings of the testimonials as a tile on the dashboard of the Sulu admin."
     },
     "autoload": {
         "psr-4": {

@@ -168,6 +168,53 @@ class TestimonialRepository extends ServiceEntityRepository
             ->setParameter('stage', DimensionContentInterface::STAGE_LIVE);
         return (int) $qb->getQuery()->getSingleScalarResult();
     }
+    /**
+     * Published (live) testimonials of a locale per rating value, for example ['5' => 12, '4' => 3].
+     * Testimonials without a rating are not included.
+     *
+     * @return array<string, int>
+     */
+    public function countPublishedByRating(string $locale): array
+    {
+        $rows = $this->createQueryBuilder('testimonial')
+            ->select('dc.rating AS rating', 'COUNT(DISTINCT testimonial.uuid) AS total')
+            ->innerJoin('testimonial.dimensionContents', 'dc')
+            ->where('dc.locale = :locale')
+            ->andWhere('dc.stage = :stage')
+            ->andWhere('dc.rating IS NOT NULL')
+            ->groupBy('dc.rating')
+            ->setParameter('locale', $locale)
+            ->setParameter('stage', DimensionContentInterface::STAGE_LIVE)
+            ->getQuery()
+            ->getArrayResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(string) $row['rating']] = (int) $row['total'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Testimonials that exist in the locale (draft) but have no live version in it, so they are not published.
+     */
+    public function countUnpublished(string $locale): int
+    {
+        $qb = $this->createQueryBuilder('testimonial');
+        $qb->select('COUNT(DISTINCT testimonial.uuid)')
+            ->innerJoin('testimonial.dimensionContents', 'draft', 'WITH', 'draft.locale = :locale AND draft.stage = :draftStage')
+            ->where(
+                'NOT EXISTS (SELECT 1 FROM ' . TestimonialDimensionContent::class . ' live'
+                . ' WHERE live.testimonial = testimonial AND live.locale = :locale AND live.stage = :liveStage)'
+            )
+            ->setParameter('locale', $locale)
+            ->setParameter('draftStage', DimensionContentInterface::STAGE_DRAFT)
+            ->setParameter('liveStage', DimensionContentInterface::STAGE_LIVE);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
     private function buildQueryBuilder(
         array $filters = [],
         array $sortBys = [],

@@ -193,6 +193,12 @@ Multiple testimonials:
 
 If you have [SuluTweaksBundle](https://github.com/manuxi/SuluTweaksBundle) installed, you can enable star rating display in admin lists. See [Admin List Documentation](docs/admin-list.en.md).
 
+### Dashboard Tile
+
+With [SuluDashboardBundle](https://github.com/manuxi/SuluDashboardBundle) the dashboard shows a **Ratings** tile: the number of published testimonials per star rating (highest first) and below it the number of unpublished ones, linking to the testimonial list. The tile is placed in the narrow column, follows the toolbar language and only appears for users with the "View" permission for testimonials. Without the dashboard bundle nothing is loaded or required (`composer suggest`).
+
+Screenshot needed: dashboard with the "Ratings" tile (`docs/img/dashboard-ratings.en.png`).
+
 ## 👩‍🍳 Contributing
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
