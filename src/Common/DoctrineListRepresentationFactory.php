@@ -70,7 +70,7 @@ class DoctrineListRepresentationFactory
                 return $idPositions[$a['id']] - $idPositions[$b['id']];
             });
         }
-        $list = $this->addGhostLocaleToListElements($list, $parameters['locale'] ?? null);
+        $list = $this->addGhostLocaleToListElements($list, $parameters['locale'] ?? null, $fieldDescriptors);
         $list = $this->addImagesToListElements($list, $parameters['locale'] ?? null);
         $list = $this->addPublishStateToListElements($list, $listKey);
         return new PaginatedRepresentation(
@@ -82,25 +82,78 @@ class DoctrineListRepresentationFactory
         );
     }
 
-    private function addGhostLocaleToListElements(array $listeElements, ?string $currentLocale): array
+    /**
+     * Testimonials without content in the requested locale are listed as ghosts: they get the locale
+     * they exist in as ghostLocale and show that locale's title, rating and contact instead of empty cells.
+     */
+    private function addGhostLocaleToListElements(array $listElements, ?string $currentLocale, array $fieldDescriptors): array
     {
-        $availableLocales = $locales = $this->webspaceManager->getAllLocales();
-        $localesCount = count($availableLocales);
-        if (($key = array_search($currentLocale, $locales)) !== false) {
-            unset($locales[$key]);
+        $ids = array_values(array_filter(array_column($listElements, 'id')));
+        if (null === $currentLocale || [] === $ids) {
+            return $listElements;
         }
-        $ids = array_filter(array_column($listeElements, 'id'));
-        foreach ($locales as $locale) {
-            $missingLocales = $this->testimonialDimensionContentRepository->findMissingLocaleByIds($ids, $locale, $localesCount);
-            foreach ($missingLocales as $missingLocale) {
-                foreach ($listeElements as $key => $element) {
-                    if ($element['id'] === $missingLocale['testimonial'] && !array_key_exists('ghostLocale', $element)) {
-                        $listeElements[$key]['ghostLocale'] = $locale;
-                    }
+
+        $contentsByTestimonial = [];
+        foreach ($this->testimonialDimensionContentRepository->findLocalizedDraftContentsByIds($ids) as $content) {
+            $contentsByTestimonial[(string) $content['testimonial']][$content['locale']] = $content;
+        }
+
+        $localeOrder = $this->webspaceManager->getAllLocales();
+        $ghostFields = $this->getGhostFields($fieldDescriptors);
+
+        foreach ($listElements as $key => $element) {
+            $contents = $contentsByTestimonial[(string) ($element['id'] ?? '')] ?? [];
+            if ([] === $contents || array_key_exists($currentLocale, $contents)) {
+                continue;
+            }
+
+            $ghostContent = null;
+            foreach ($localeOrder as $locale) {
+                if (array_key_exists($locale, $contents)) {
+                    $ghostContent = $contents[$locale];
+                    break;
                 }
             }
+            $ghostContent ??= reset($contents);
+
+            $listElements[$key]['ghostLocale'] = $ghostContent['locale'];
+
+            foreach ($ghostFields as $listField => $contentField) {
+                if (empty($element[$listField])) {
+                    $listElements[$key][$listField] = $ghostContent[$contentField];
+                }
+            }
+            if (empty(trim((string) ($element['contact'] ?? '')))) {
+                $contact = trim(($ghostContent['contactFirstName'] ?? '') . ' ' . ($ghostContent['contactLastName'] ?? ''));
+                $listElements[$key]['contact'] = '' !== $contact ? $contact : null;
+            }
         }
-        return $listeElements;
+
+        return $listElements;
+    }
+
+    /**
+     * Maps the list fields that show the title or rating of the dimension content (also additional ones
+     * a project list adds, e.g. a second rating column) to the ghost content field that fills them.
+     *
+     * @param array<string, mixed> $fieldDescriptors
+     *
+     * @return array<string, string>
+     */
+    private function getGhostFields(array $fieldDescriptors): array
+    {
+        $ghostFields = ['title' => 'title', 'rating' => 'rating'];
+        foreach ($fieldDescriptors as $name => $fieldDescriptor) {
+            if (
+                $fieldDescriptor instanceof DoctrineFieldDescriptor
+                && 'dimensionContent' === $fieldDescriptor->getEntityName()
+                && \in_array($fieldDescriptor->getFieldName(), ['title', 'rating'], true)
+            ) {
+                $ghostFields[(string) $name] = $fieldDescriptor->getFieldName();
+            }
+        }
+
+        return $ghostFields;
     }
 
     /**
