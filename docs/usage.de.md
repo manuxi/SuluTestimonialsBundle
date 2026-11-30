@@ -227,6 +227,14 @@ Eine Liste von Testimonials abrufen:
 | `contact` | Contact | Verknüpfter Sulu-Kontakt |
 | `image` | Media | Testimonial-Bild |
 
+## Sitemap und Sprachversionen (hreflang)
+
+Das Bundle ergänzt die Sitemap `testimonials`. Sie enthält jedes Testimonial, das in der Sprache des abgefragten Hosts veröffentlicht ist, außer im Reiter SEO ist „In Sitemap ausblenden“ gesetzt.
+
+Die Adresse jeder Sprache kommt aus der Portal-Konfiguration des Webspaces, nie vom Host der abgefragten Sitemap. Läuft jede Sprache auf einer eigenen Domain (etwa de auf `example.de`, en auf `example.com`), zeigt die deutsche Fassung eines Testimonials auch beim Aufbau der Sitemap von `example.com` auf `example.de`. Sulus Standard-Template der Sitemap gibt nur Alternates der eigenen Domain aus, ein Eintrag nennt in diesem Aufbau also nur seine eigene Sprache. Sprachen ohne Portal im Webspace fallen weg.
+
+Die Testimonial-Seite übergibt dem Template die Variable `localizations` (Sprachumschalter und hreflang-Links im Seitenkopf). Sie enthält nur Sprachen, in denen das Testimonial veröffentlicht ist, in der Vorschau die Entwürfe.
+
 ## Templates überschreiben
 
 Eigenes Template erstellen durch Kopieren des Bundle-Templates:

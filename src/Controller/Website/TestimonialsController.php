@@ -81,7 +81,10 @@ class TestimonialsController
 
         $parameters = $this->templateAttributeResolver->resolve([
             'testimonial' => $content,
-            'localizations' => $this->getLocalizationsArrayForEntity($content->getResource()),
+            'localizations' => $this->getLocalizationsArrayForEntity(
+                $content->getResource(),
+                $preview ? DimensionContentInterface::STAGE_DRAFT : DimensionContentInterface::STAGE_LIVE
+            ),
             'ratingMaxValue' => $this->ratingMaxValue,
         ]);
 
@@ -130,17 +133,29 @@ class TestimonialsController
     }
 
     /**
+     * Locales of the testimonial for the language switcher and the hreflang links: only those with content in the given
+     * stage, so the website lists published locales and the preview the drafts.
+     *
      * @return array<string, array{locale: string, url: string|null}>
      */
-    protected function getLocalizationsArrayForEntity(Testimonial $testimonial): array
-    {
+    protected function getLocalizationsArrayForEntity(
+        Testimonial $testimonial,
+        string $stage = DimensionContentInterface::STAGE_LIVE,
+    ): array {
         $routes = $this->routeRepository->findBy([
             'resourceKey' => Testimonial::RESOURCE_KEY,
             'resourceId' => (string) $testimonial->getId(),
         ]);
 
+        // Routes are kept for unpublished locales as well, only the published ones lead to a page
+        $locales = $this->getLocalesInStage($testimonial, $stage);
+
         $localizations = [];
         foreach ($routes as $route) {
+            if (!\in_array($route->getLocale(), $locales, true)) {
+                continue;
+            }
+
             $url = $this->webspaceManager->findUrlByResourceLocator(
                 $route->getSlug(),
                 null,
@@ -151,5 +166,25 @@ class TestimonialsController
         }
 
         return $localizations;
+    }
+
+    /**
+     * Unpublishing a locale removes its localized live dimension content, so the live ones are the published locales.
+     *
+     * @return string[]
+     */
+    private function getLocalesInStage(Testimonial $testimonial, string $stage): array
+    {
+        $locales = [];
+        foreach ($testimonial->getDimensionContents() as $dimensionContent) {
+            if ($stage === $dimensionContent->getStage()
+                && DimensionContentInterface::CURRENT_VERSION === $dimensionContent->getVersion()
+                && null !== $dimensionContent->getLocale()
+            ) {
+                $locales[] = $dimensionContent->getLocale();
+            }
+        }
+
+        return $locales;
     }
 }
