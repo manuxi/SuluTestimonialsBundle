@@ -227,6 +227,14 @@ Get a list of testimonials:
 | `contact` | Contact | Linked Sulu contact |
 | `image` | Media | Testimonial image |
 
+## Sitemap and Language Versions (hreflang)
+
+The bundle adds the sitemap `testimonials`. It lists every testimonial published in the language of the requested host, unless "Hide in sitemap" is set in the SEO tab.
+
+The address of every language comes from the portal configuration of the webspace, never from the host of the requested sitemap. If every language runs on its own domain (say de on `example.de`, en on `example.com`), the German version of a testimonial points to `example.de` even when the sitemap of `example.com` is built. Sulu's standard sitemap template only prints alternates on the domain of the sitemap, so in that setup an entry carries just its own language. Languages without a portal in the webspace are left out.
+
+The testimonial page passes the template variable `localizations` (language switcher and hreflang links in the page head). It contains only languages in which the testimonial is published, in the preview the drafts.
+
 ## Overriding Templates
 
 Create your own template by copying the bundle template:

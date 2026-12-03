@@ -9,6 +9,7 @@ use Sulu\Bundle\WebsiteBundle\Sitemap\SitemapAlternateLink;
 use Sulu\Bundle\WebsiteBundle\Sitemap\SitemapProviderInterface;
 use Sulu\Bundle\WebsiteBundle\Sitemap\SitemapUrl;
 use Sulu\Component\Webspace\Manager\WebspaceManagerInterface;
+use Sulu\Component\Webspace\PortalInformation;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
 class TestimonialsSitemapProvider implements SitemapProviderInterface
 {
@@ -23,10 +24,13 @@ class TestimonialsSitemapProvider implements SitemapProviderInterface
     }
     public function build($page, $scheme, $host)
     {
-        $locale = $this->getLocaleByHost($host);
-        if (!$locale) {
+        $portalInformation = $this->getPortalInformationByHost($host);
+        if (null === $portalInformation) {
             return [];
         }
+
+        $locale = $portalInformation->getLocale();
+        $webspaceKey = $portalInformation->getWebspaceKey();
         $offset = ($page - 1) * self::PAGE_SIZE;
         $testimonials = $this->findTestimonials($locale, self::PAGE_SIZE, $offset);
         $alternateRoutes = $this->getAlternateRoutes($locale);
@@ -39,28 +43,36 @@ class TestimonialsSitemapProvider implements SitemapProviderInterface
             if (empty($slug)) {
                 continue;
             }
+
+            // Every locale may live on its own domain (e.g. de on example.de, en on example.com): the URL has to be
+            // resolved by the webspace manager, not glued to the host of the requested sitemap.
+            $url = $this->findUrl($slug, $testimonialLocale, $webspaceKey, $host, $scheme);
+            if (null === $url) {
+                continue;
+            }
+
             $sitemapUrl = new SitemapUrl(
-                $scheme . '://' . $host . $slug,
+                $url,
                 $testimonialLocale,
                 $testimonialLocale,
                 $lastModified
             );
-            if (isset($alternateRoutes[$id])) {
-                foreach ($alternateRoutes[$id] as $alternateLocale => $alternateSlug) {
-                    if ($alternateLocale !== $testimonialLocale && !empty($alternateSlug)) {
-                        $sitemapUrl->addAlternateLink(
-                            new SitemapAlternateLink(
-                                $scheme . '://' . $host . $alternateSlug,
-                                $alternateLocale
-                            )
-                        );
-                    }
+            foreach ($alternateRoutes[$id] ?? [] as $alternateLocale => $alternateSlug) {
+                if ($alternateLocale === $testimonialLocale || empty($alternateSlug)) {
+                    continue;
+                }
+
+                $alternateUrl = $this->findUrl($alternateSlug, $alternateLocale, $webspaceKey, $host, $scheme);
+                if (null !== $alternateUrl) {
+                    $sitemapUrl->addAlternateLink(new SitemapAlternateLink($alternateUrl, $alternateLocale));
                 }
             }
             $result[] = $sitemapUrl;
         }
+
         return $result;
     }
+
     public function createSitemap($scheme, $host)
     {
         return new Sitemap($this->getAlias(), $this->getMaxPage($scheme, $host));
@@ -71,13 +83,13 @@ class TestimonialsSitemapProvider implements SitemapProviderInterface
     }
     public function getMaxPage($scheme, $host)
     {
-        $locale = $this->getLocaleByHost($host);
-        if (!$locale) {
+        $portalInformation = $this->getPortalInformationByHost($host);
+        if (null === $portalInformation) {
             return 0;
         }
-        return (int) ceil($this->countTestimonials($locale) / self::PAGE_SIZE);
+        return (int) ceil($this->countTestimonials($portalInformation->getLocale()) / self::PAGE_SIZE);
     }
-    private function getLocaleByHost($host)
+    private function getPortalInformationByHost(string $host): ?PortalInformation
     {
         $portalInformations = $this->webspaceManager->findPortalInformationsByHostIncludingSubdomains(
             $host,
@@ -86,7 +98,20 @@ class TestimonialsSitemapProvider implements SitemapProviderInterface
         if (0 === \count($portalInformations)) {
             return null;
         }
-        return \reset($portalInformations)->getLocale();
+        $portalInformation = \reset($portalInformations);
+
+        return $portalInformation->getLocale() ? $portalInformation : null;
+    }
+    private function findUrl(string $slug, string $locale, ?string $webspaceKey, string $host, string $scheme): ?string
+    {
+        return $this->webspaceManager->findUrlByResourceLocator(
+            $slug,
+            $this->environment,
+            $locale,
+            $webspaceKey,
+            $host,
+            $scheme
+        );
     }
     private function findTestimonials(string $locale, int $limit, int $offset): array
     {
