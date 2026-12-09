@@ -9,6 +9,10 @@
     ],
     "homepage": "https://github.com/manuxi/SuluTestimonialsBundle",
     "license": "MIT",
+    "support": {
+        "issues": "https://github.com/manuxi/SuluTestimonialsBundle/issues",
+        "source": "https://github.com/manuxi/SuluTestimonialsBundle"
+    },
     "authors": [
         {
             "name": "Manuel Bertrams",
@@ -41,7 +45,8 @@
     },
     "suggest": {
         "sulu/automation-bundle": "Allows scheduling automated publish/unpublish tasks for testimonials.",
-        "manuxi/sulu-dashboard-bundle": "Shows the ratings of the testimonials as a tile on the dashboard of the Sulu admin."
+        "manuxi/sulu-dashboard-bundle": "Shows the ratings of the testimonials as a tile on the dashboard of the Sulu admin.",
+        "manuxi/sulu-admin-extras-bundle": "Stars, publish state and ghost locale as columns of the admin list (docs/admin-list.en.md)."
     },
     "autoload": {
         "psr-4": {

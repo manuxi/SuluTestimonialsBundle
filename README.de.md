@@ -191,7 +191,7 @@ Mehrere Testimonials:
 
 ### Sternebewertung in Admin-Listen
 
-Falls [SuluTweaksBundle](https://github.com/manuxi/SuluTweaksBundle) installiert ist, kann die Sternebewertungsanzeige in Admin-Listen aktiviert werden. Siehe [Admin-Listen-Dokumentation](docs/admin-list.de.md).
+Falls [SuluAdminExtrasBundle](https://github.com/manuxi/SuluAdminExtrasBundle) installiert ist, kann die Sternebewertungsanzeige in Admin-Listen aktiviert werden. Siehe [Admin-Listen-Dokumentation](docs/admin-list.de.md).
 
 ### Dashboard-Kachel
 
