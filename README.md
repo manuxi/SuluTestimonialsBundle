@@ -199,6 +199,8 @@ With [SuluDashboardBundle](https://github.com/manuxi/SuluDashboardBundle) the da
 
 Screenshot needed: dashboard with the "Ratings" tile (`docs/img/dashboard-ratings.en.png`).
 
+With dashboard bundle 1.8 or later the testimonials that are not live as edited (never published, unpublished changes, in review) also appear in the tile **Open drafts**, next to pages and articles. The type filter of the tile has a new entry "Testimonials", and the pen button opens the testimonial form. Only the draft in the selected language counts, newest change first, at most fifty entries. The entries need the "View" permission for testimonials. The service is only loaded when the installed dashboard bundle has the extension point.
+
 ## 👩‍🍳 Contributing
 
 Contributions are welcome! Please feel free to submit issues or pull requests.
