@@ -2,7 +2,13 @@
 
 Earlier versions are described in the [releases on GitHub](https://github.com/manuxi/SuluTestimonialsBundle/releases) and in the commit history.
 
-## Unreleased
+## 1.11.0 (2026-12-17)
+
+### Added
+
+- Testimonials in the tile "Open drafts" of [manuxi/sulu-dashboard-bundle](https://github.com/manuxi/SuluDashboardBundle) (1.8 and later): testimonials that were never published, have unpublished changes or are in review appear in the table, "Testimonials" is a new entry of the type filter, and the pen button opens the testimonial form. The new `OpenTestimonialsProvider` implements the extension point `OpenItemsProviderInterface`, the query is `TestimonialRepository::findOpenItems()` (current version only, newest change first). Rights as in the testimonial admin (`sulu.testimonials.testimonials`, view). The dashboard stays optional: the service is only loaded when its interface is available (`dashboard-open-items.yaml`). See the README.
+
+## 1.10.1 (2026-12-03)
 
 ### Fixed
 
