@@ -81,10 +81,11 @@ class TestimonialRepositoryOpenItemsTest extends TestCase
 
         $rows = $repository->findOpenItems('de', 20);
 
-        $this->assertStringContainsString('dc.locale = :locale AND dc.stage = :stage', (string) $this->dql);
+        $this->assertStringContainsString('dc.locale = :locale AND dc.stage = :stage AND dc.version = :version', (string) $this->dql);
         $this->assertStringContainsString('dc.workflowPlace IN (:places)', (string) $this->dql);
         $this->assertStringContainsString('ORDER BY dc.changed DESC', (string) $this->dql);
         $this->assertSame('draft', $this->parameters['stage']);
+        $this->assertSame(0, $this->parameters['version'], 'the saved versions of the history carry a timestamp as version and must not be listed');
         $this->assertSame(['unpublished', 'draft', 'review', 'review_draft'], $this->parameters['places']);
         $this->assertSame([
             ['id' => 'a', 'title' => 'Great', 'workflowPlace' => 'draft', 'changed' => $changed, 'changerId' => 4],

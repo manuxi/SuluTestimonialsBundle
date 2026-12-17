@@ -221,7 +221,7 @@ class TestimonialRepository extends ServiceEntityRepository
 
     /**
      * Testimonials whose current state in the locale is not live as edited: never published, unpublished changes or in
-     * review. Newest change first. For the tile "Open drafts" of the dashboard bundle.
+     * review. Newest change first. Only the current version (0), not the saved versions of the history. For the tile "Open drafts" of the dashboard bundle.
      *
      * @return list<array{id: string, title: ?string, workflowPlace: string, changed: \DateTimeInterface, changerId: ?int}>
      */
@@ -229,13 +229,14 @@ class TestimonialRepository extends ServiceEntityRepository
     {
         $rows = $this->createQueryBuilder('testimonial')
             ->select('testimonial.uuid AS id', 'dc.title AS title', 'dc.workflowPlace AS workflowPlace', 'dc.changed AS changed', 'IDENTITY(dc.changer) AS changerId')
-            ->innerJoin('testimonial.dimensionContents', 'dc', 'WITH', 'dc.locale = :locale AND dc.stage = :stage')
+            ->innerJoin('testimonial.dimensionContents', 'dc', 'WITH', 'dc.locale = :locale AND dc.stage = :stage AND dc.version = :version')
             ->where('dc.workflowPlace IN (:places)')
             ->orderBy('dc.changed', 'DESC')
             ->addOrderBy('testimonial.uuid', 'ASC')
             ->setMaxResults(max(1, $limit))
             ->setParameter('locale', $locale)
             ->setParameter('stage', DimensionContentInterface::STAGE_DRAFT)
+            ->setParameter('version', DimensionContentInterface::CURRENT_VERSION)
             ->setParameter('places', self::OPEN_PLACES)
             ->getQuery()
             ->getArrayResult();
