@@ -1,0 +1,8 @@
+# Testimonials in the tile "Open drafts" of manuxi/sulu-dashboard-bundle. Only loaded when that bundle is installed in a
+# version with OpenItemsProviderInterface (see SuluTestimonialsExtension).
+services:
+    Manuxi\SuluTestimonialsBundle\Dashboard\OpenTestimonialsProvider:
+        autoconfigure: true
+        arguments:
+            - '@Manuxi\SuluTestimonialsBundle\Repository\TestimonialRepository'
+            - '@sulu.repository.user'
