@@ -267,8 +267,8 @@ class SuluTestimonialsExtension extends Extension implements PrependExtensionInt
             );
         }
 
-        $container->loadFromExtension('framework', [
-            'default_locale' => 'en',
+        // Prepend, so the project's own framework config (default_locale, translator) keeps winning.
+        $container->prependExtensionConfig('framework', [
             'translator' => ['paths' => [__DIR__ . '/../Resources/config/translations/']],
         ]);
     }

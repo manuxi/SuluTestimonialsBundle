@@ -15,6 +15,7 @@ use Prophecy\Prophecy\ObjectProphecy;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkConfigurationBuilder;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkItem;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
+use Sulu\Content\Domain\Exception\ContentNotFoundException;
 use Sulu\Content\Domain\Model\WorkflowInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -109,5 +110,97 @@ class TestimonialLinkProviderTest extends TestCase
         // I will skip proper interface check for second link route to verify hypothesis.
         // Actually, if I just return a dummy object?
 
+    }
+
+    /**
+     * Sulu 3 leaves workflowPlace empty on the live row: a live row is published by itself.
+     */
+    public function testLiveRowWithoutWorkflowPlaceIsPublished(): void
+    {
+        $testimonial = $this->testimonial('1');
+        $this->testimonialRepository->findBy(['id' => ['1']])->willReturn([$testimonial]);
+
+        $content = $this->prophesize(TestimonialDimensionContent::class);
+        $content->getTitle()->willReturn('Live');
+        $content->getRoute()->willReturn(null);
+        $content->getWorkflowPlace()->willReturn(null);
+        $content->getWorkflowPublished()->willReturn(null);
+
+        $this->contentAggregator->aggregate($testimonial, ['locale' => 'en', 'stage' => 'live'])->willReturn($content->reveal());
+
+        $links = iterator_to_array($this->linkProvider->preload(['1'], 'en', true));
+
+        $this->assertCount(1, $links);
+        $this->assertTrue($links[0]->isPublished());
+    }
+
+    /**
+     * The draft row keeps workflowPublished while a live version exists, also when it has unpublished changes.
+     */
+    public function testDraftRowIsPublishedWhileALiveVersionExists(): void
+    {
+        $published = $this->testimonial('1');
+        $neverPublished = $this->testimonial('2');
+        $this->testimonialRepository->findBy(['id' => ['1', '2']])->willReturn([$published, $neverPublished]);
+
+        $changedDraft = $this->prophesize(TestimonialDimensionContent::class);
+        $changedDraft->getTitle()->willReturn('Changed after publishing');
+        $changedDraft->getRoute()->willReturn(null);
+        $changedDraft->getWorkflowPlace()->willReturn(WorkflowInterface::WORKFLOW_PLACE_DRAFT);
+        $changedDraft->getWorkflowPublished()->willReturn(new \DateTimeImmutable('2026-12-01'));
+
+        $draft = $this->prophesize(TestimonialDimensionContent::class);
+        $draft->getTitle()->willReturn('Never published');
+        $draft->getRoute()->willReturn(null);
+        $draft->getWorkflowPlace()->willReturn(WorkflowInterface::WORKFLOW_PLACE_DRAFT);
+        $draft->getWorkflowPublished()->willReturn(null);
+
+        $this->contentAggregator->aggregate($published, ['locale' => 'en', 'stage' => 'draft'])->willReturn($changedDraft->reveal());
+        $this->contentAggregator->aggregate($neverPublished, ['locale' => 'en', 'stage' => 'draft'])->willReturn($draft->reveal());
+
+        $links = iterator_to_array($this->linkProvider->preload(['1', '2'], 'en', false));
+
+        $this->assertCount(2, $links);
+        $this->assertTrue($links[0]->isPublished());
+        $this->assertFalse($links[1]->isPublished());
+    }
+
+    public function testTestimonialWithoutContentIsSkipped(): void
+    {
+        $missing = $this->testimonial('1');
+        $present = $this->testimonial('2');
+        $this->testimonialRepository->findBy(['id' => ['1', '2']])->willReturn([$missing, $present]);
+
+        $content = $this->prophesize(TestimonialDimensionContent::class);
+        $content->getTitle()->willReturn('Present');
+        $content->getRoute()->willReturn(null);
+        $content->getWorkflowPlace()->willReturn(null);
+        $content->getWorkflowPublished()->willReturn(null);
+
+        $this->contentAggregator->aggregate($missing, Argument::any())->willThrow(new ContentNotFoundException(new Testimonial('1'), ['locale' => 'en', 'stage' => 'live']));
+        $this->contentAggregator->aggregate($present, Argument::any())->willReturn($content->reveal());
+
+        $links = iterator_to_array($this->linkProvider->preload(['1', '2'], 'en', true), false);
+
+        $this->assertCount(1, $links);
+        $this->assertSame('2', $links[0]->getId());
+    }
+
+    public function testOtherErrorsAreNotSwallowed(): void
+    {
+        $testimonial = $this->testimonial('1');
+        $this->testimonialRepository->findBy(['id' => ['1']])->willReturn([$testimonial]);
+        $this->contentAggregator->aggregate($testimonial, Argument::any())->willThrow(new \RuntimeException('database is gone'));
+
+        $this->expectExceptionMessage('database is gone');
+        iterator_to_array($this->linkProvider->preload(['1'], 'en', true));
+    }
+
+    private function testimonial(string $id): Testimonial
+    {
+        $testimonial = $this->prophesize(Testimonial::class);
+        $testimonial->getId()->willReturn($id);
+
+        return $testimonial->reveal();
     }
 }

@@ -24,6 +24,10 @@ use Sulu\Component\Rest\ListBuilder\Doctrine\FieldDescriptor\DoctrineFieldDescri
 use Sulu\Component\Rest\ListBuilder\Metadata\FieldDescriptorFactoryInterface;
 use Sulu\Component\Rest\ListBuilder\PaginatedRepresentation;
 use Sulu\Component\Rest\RestHelperInterface;
+use Sulu\Component\Security\Authorization\PermissionTypes;
+use Sulu\Component\Security\Authorization\SecurityCheckerInterface;
+use Sulu\Component\Security\Authorization\SecurityCondition;
+use Sulu\Component\Security\SecuredControllerInterface;
 use Sulu\Content\Application\ContentManager\ContentManagerInterface;
 use Sulu\Content\Application\ContentWorkflow\ContentWorkflowInterface;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
@@ -35,8 +39,18 @@ use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 #[Route('/admin/api')]
-class TestimonialsController extends AbstractRestController
+class TestimonialsController extends AbstractRestController implements SecuredControllerInterface
 {
+    /**
+     * Permissions the request method based check of the SuluSecurityListener does not cover:
+     * these actions change the live content.
+     */
+    private const ACTION_PERMISSIONS = [
+        'publish' => PermissionTypes::LIVE,
+        'unpublish' => PermissionTypes::LIVE,
+        'remove_draft' => PermissionTypes::LIVE,
+    ];
+
     public function __construct(
         ViewHandlerInterface $viewHandler,
         TokenStorageInterface $tokenStorage,
@@ -49,6 +63,7 @@ class TestimonialsController extends AbstractRestController
         private readonly DomainEventCollectorInterface $domainEventCollector,
         private readonly TrashManagerInterface $trashManager,
         private readonly ContentWorkflowInterface $contentWorkflow,
+        private readonly SecurityCheckerInterface $securityChecker,
     ) {
         parent::__construct($viewHandler, $tokenStorage);
     }
@@ -107,6 +122,8 @@ class TestimonialsController extends AbstractRestController
     )]
     public function postAction(Request $request): Response
     {
+        $this->checkActionPermission($request);
+
         $testimonial = new Testimonial();
 
         $data = $this->getData($request);
@@ -144,6 +161,8 @@ class TestimonialsController extends AbstractRestController
     )]
     public function postTriggerAction(string $id, Request $request): Response
     {
+        $this->checkActionPermission($request);
+
         /** @var Testimonial|null $testimonial */
         $testimonial = $this->entityManager->getRepository(Testimonial::class)->findById($id);
 
@@ -237,6 +256,8 @@ class TestimonialsController extends AbstractRestController
     )]
     public function putAction(Request $request, string $id): Response
     {
+        $this->checkActionPermission($request);
+
         /** @var Testimonial|null $testimonial */
         $testimonial = $this->entityManager->getRepository(Testimonial::class)->findById($id);
 
@@ -346,6 +367,32 @@ class TestimonialsController extends AbstractRestController
         );
 
         return $this->handleView($this->view($listRepresentation));
+    }
+
+    public function getSecurityContext(): string
+    {
+        return Testimonial::SECURITY_CONTEXT;
+    }
+
+    public function getLocale(Request $request): ?string
+    {
+        $locale = $request->query->getString('locale', $request->getLocale());
+
+        return '' !== $locale ? $locale : null;
+    }
+
+    private function checkActionPermission(Request $request): void
+    {
+        $permission = self::ACTION_PERMISSIONS[$request->query->getString('action')] ?? null;
+
+        if (null === $permission) {
+            return;
+        }
+
+        $this->securityChecker->checkPermission(
+            new SecurityCondition($this->getSecurityContext(), $this->getLocale($request)),
+            $permission,
+        );
     }
 
     protected function getDimensionAttributes(Request $request): array

@@ -40,9 +40,12 @@ class Configuration implements ConfigurationInterface
                             ->defaultValue(false)
                             ->info('Use star symbols (★⯪☆) in dropdown')
                         ->end()
+                        // There is no star widget: the option never had an effect. It is only accepted so existing
+                        // configurations keep working, and will be removed in the next major version.
                         ->booleanNode('use_star_widget')
                             ->defaultValue(false)
-                            ->info('Use interactive star widget instead of dropdown')
+                            ->info('Deprecated, has no effect')
+                            ->setDeprecated('manuxi/sulu-testimonials-bundle', '1.11.1', 'The "%path%.%node%" option has no effect and will be removed, use "use_star_symbols" for stars in the rating dropdown.')
                         ->end()
                     ->end()
                 ->end()

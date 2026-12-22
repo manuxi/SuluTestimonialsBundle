@@ -11,8 +11,8 @@ use Sulu\Bundle\MarkupBundle\Markup\Link\LinkConfigurationBuilder;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkItem;
 use Sulu\Bundle\MarkupBundle\Markup\Link\LinkProviderInterface;
 use Sulu\Content\Application\ContentAggregator\ContentAggregatorInterface;
+use Sulu\Content\Domain\Exception\ContentNotFoundException;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
-use Sulu\Content\Domain\Model\WorkflowInterface;
 use Manuxi\SuluTestimonialsBundle\Entity\TestimonialDimensionContent;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -58,27 +58,25 @@ class TestimonialLinkProvider implements LinkProviderInterface
         // Assuming findBy works for basic entity loading
         $elements = $this->testimonialRepository->findBy(['id' => $hrefs]);
 
+        $stage = $dimensionAttributes['stage'];
+
         foreach ($elements as $element) {
             try {
                 /** @var TestimonialDimensionContent $dimensionContent */
                 $dimensionContent = $this->contentAggregator->aggregate($element, $dimensionAttributes);
-
-                $title = $dimensionContent->getTitle() ?? '';
-                // Testimonials might not be routable in the same way, but let's assume they are if we link to them
-                // Or maybe they don't have a route? If not, what's the link?
-                // TestimonialLinkProvider assumes they are linkable.
-                // TestimonialDimensionContent uses RoutableTrait?
-                // If not routable, maybe we shouldn't supply a URL?
-                // But LinkItem expects a URL.
-                // Let's assume RoutableTrait is present and used.
-                $url = $dimensionContent->getRoute()?->getSlug() ?? '';
-                $isPublished = $dimensionContent->getWorkflowPlace() === WorkflowInterface::WORKFLOW_PLACE_PUBLISHED;
-
-                yield new LinkItem((string) $element->getId(), $title, $url, $isPublished);
-            } catch (\Exception $e) {
-                // Skip if aggregation fails
+            } catch (ContentNotFoundException) {
+                // no content in this stage and locale, e.g. never published: no link, like Sulu's providers
                 continue;
             }
+
+            $title = $dimensionContent->getTitle() ?? '';
+            $url = $dimensionContent->getRoute()?->getSlug() ?? '';
+            // Sulu 3 leaves workflowPlace empty on live rows, a live row is published by itself; the draft row keeps
+            // workflowPublished while a live version exists (reset on unpublish).
+            $isPublished = DimensionContentInterface::STAGE_LIVE === $stage
+                || null !== $dimensionContent->getWorkflowPublished();
+
+            yield new LinkItem((string) $element->getId(), $title, $url, $isPublished);
         }
     }
 }

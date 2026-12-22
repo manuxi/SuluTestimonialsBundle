@@ -2,11 +2,24 @@
 
 Earlier versions are described in the [releases on GitHub](https://github.com/manuxi/SuluTestimonialsBundle/releases) and in the commit history.
 
-## Unreleased
+## 1.11.1 (2026-12-22)
+
+> **Check your roles before updating.** Roles without testimonials permissions get 403 on testimonials after the update, and publishing needs the permission "live". Before, the admin API of testimonials checked no permissions at all. Give every role that works with testimonials the permissions of `sulu.testimonials.testimonials` (see UPGRADE.md).
+
+### Security
+
+- The admin API of testimonials checks the permissions of the role now: `TestimonialsController` implements Sulu's `SecuredControllerInterface` again (as in the Sulu 2 version), with the context `sulu.testimonials.testimonials` of the testimonials admin (view, add, edit, delete) and the locale of the request. Before, any admin user could read, change and delete testimonials through the API, even when the role allowed nothing; the admin only hid the buttons. This also applies to the testimonial selection in pages and to the versions list.
+- Publishing, unpublishing and removing a draft of a testimonial (`action=publish` when saving or creating, and the actions `unpublish`, `remove_draft`) need the permission "live", as in Sulu's own article API.
 
 ### Fixed
 
+- Links to testimonials (`sulu.link.provider`, alias `testimonial`) count a live testimonial as published. Sulu 3 leaves `workflowPlace` empty on the live content, so every link was marked unpublished; a draft counts as published while a live version exists. Only a missing content (`ContentNotFoundException`) skips a link now; other errors are no longer swallowed.
+- The bundle no longer overwrites `framework.default_locale` of the project with `en`. It only adds its translation path now, as prepended config, so the project's own `framework` config keeps winning.
 - Admin list in a locale without content (e.g. a newly added one): testimonials appear as ghosts with title, rating and contact of the locale they exist in, instead of empty rows. The ghost join goes through the unlocalized dimension like Sulu's own lists, so testimonials migrated from Sulu 2 without a ghost locale work as well. A testimonial is marked as ghost only if it has no draft content in the requested locale. Rating and title columns added by a project list are filled too.
+
+### Deprecated
+
+- The option `sulu_testimonials.rating.use_star_widget`. There is no star widget, the option never had an effect. It is still accepted, but triggers a deprecation notice and will be removed in the next major version. The default configuration of the bundle no longer sets it.
 
 ### Documentation
 

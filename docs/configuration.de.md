@@ -12,7 +12,6 @@ sulu_testimonials:
         max_value: 5            # Bewertungsskala (5 oder 10)
         default_value: 3        # Standardwert für neue Testimonials
         use_star_symbols: true  # Sterne im Admin-Dropdown anzeigen
-        use_star_widget: false  # Interaktives Sterne-Widget (für zukünftige Nutzung reserviert)
 ```
 
 ## Konfigurationsoptionen
@@ -55,6 +54,10 @@ Bei `true` zeigt das Admin-Dropdown Sternsymbole an:
 ```
 
 Bei `false` wird einfacher Text angezeigt: "0 stars", "1 star", "2 stars", etc.
+
+### Veraltet: `use_star_widget`
+
+Die Option `use_star_widget` hatte nie eine Wirkung, ein Sterne-Widget gibt es nicht. Seit 1.11.1 ist sie veraltet: Sie wird weiter angenommen, löst aber einen Deprecation-Hinweis aus und entfällt mit der nächsten Hauptversion. Aus der Konfiguration löschen; für Sterne im Dropdown `use_star_symbols` nutzen.
 
 ## Twig Globale Variable
 
