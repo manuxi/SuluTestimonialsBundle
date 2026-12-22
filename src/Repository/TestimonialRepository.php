@@ -14,6 +14,10 @@ class TestimonialRepository extends ServiceEntityRepository
     public const GROUP_SELECT_TESTIMONIAL_ADMIN = 'testimonial_admin';
     public const GROUP_SELECT_TESTIMONIAL_WEBSITE = 'testimonial_website';
     public const SELECT_TESTIMONIAL_CONTENT = 'with-testimonial-content';
+
+    /** workflow places that count as "not yet live as edited", the same as in the dashboard bundle */
+    private const OPEN_PLACES = ['unpublished', 'draft', 'review', 'review_draft'];
+
     private const SELECTS = [
         self::GROUP_SELECT_TESTIMONIAL_ADMIN => [
             self::SELECT_TESTIMONIAL_CONTENT => [
@@ -213,6 +217,42 @@ class TestimonialRepository extends ServiceEntityRepository
             ->setParameter('liveStage', DimensionContentInterface::STAGE_LIVE);
 
         return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * Testimonials whose current state in the locale is not live as edited: never published, unpublished changes or in
+     * review. Newest change first. Only the current version (0), not the saved versions of the history. For the tile "Open drafts" of the dashboard bundle.
+     *
+     * @return list<array{id: string, title: ?string, workflowPlace: string, changed: \DateTimeInterface, changerId: ?int}>
+     */
+    public function findOpenItems(string $locale, int $limit): array
+    {
+        $rows = $this->createQueryBuilder('testimonial')
+            ->select('testimonial.uuid AS id', 'dc.title AS title', 'dc.workflowPlace AS workflowPlace', 'dc.changed AS changed', 'IDENTITY(dc.changer) AS changerId')
+            ->innerJoin('testimonial.dimensionContents', 'dc', 'WITH', 'dc.locale = :locale AND dc.stage = :stage AND dc.version = :version')
+            ->where('dc.workflowPlace IN (:places)')
+            ->orderBy('dc.changed', 'DESC')
+            ->addOrderBy('testimonial.uuid', 'ASC')
+            ->setMaxResults(max(1, $limit))
+            ->setParameter('locale', $locale)
+            ->setParameter('stage', DimensionContentInterface::STAGE_DRAFT)
+            ->setParameter('version', DimensionContentInterface::CURRENT_VERSION)
+            ->setParameter('places', self::OPEN_PLACES)
+            ->getQuery()
+            ->getArrayResult();
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = [
+                'id' => (string) $row['id'],
+                'title' => $row['title'] ?? null,
+                'workflowPlace' => (string) $row['workflowPlace'],
+                'changed' => $row['changed'],
+                'changerId' => null !== ($row['changerId'] ?? null) ? (int) $row['changerId'] : null,
+            ];
+        }
+
+        return $result;
     }
 
     private function buildQueryBuilder(

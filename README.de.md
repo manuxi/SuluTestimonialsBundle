@@ -199,6 +199,8 @@ Mit [SuluDashboardBundle](https://github.com/manuxi/SuluDashboardBundle) zeigt d
 
 Screenshot-Bedarf: Dashboard mit der Kachel „Bewertungen“ (`docs/img/dashboard-ratings.de.png`).
 
+Ab Dashboard-Bundle 1.8 erscheinen auch die Testimonials, die nicht so live sind, wie sie bearbeitet wurden (nie veröffentlicht, unveröffentlichte Änderungen, zur Abnahme), in der Kachel **Offene Entwürfe**, neben Seiten und Artikeln. Der Typ-Filter der Kachel hat einen neuen Eintrag „Testimonials“, der Stift-Button öffnet das Testimonial-Formular. Berücksichtigt wird nur der Entwurf in der gewählten Sprache, jüngste Änderung zuerst, höchstens fünfzig Einträge. Die Einträge erscheinen mit dem Recht „Ansehen“ für Testimonials. Der Service wird nur geladen, wenn das installierte Dashboard-Bundle den Erweiterungspunkt hat.
+
 ## 👩‍🍳 Mitwirken
 
 Beiträge sind willkommen! Issues und Pull Requests können gerne eingereicht werden.

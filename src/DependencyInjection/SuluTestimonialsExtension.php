@@ -53,6 +53,11 @@ class SuluTestimonialsExtension extends Extension implements PrependExtensionInt
             $yamlLoader->load('dashboard.yaml');
         }
 
+        // testimonials in the tile "Open drafts", only with a dashboard bundle that has the extension point (1.8 and later)
+        if (ContainerBuilder::willBeAvailable('manuxi/sulu-dashboard-bundle', 'Manuxi\SuluDashboardBundle\Widget\OpenItemsProviderInterface', ['manuxi/sulu-testimonials-bundle'])) {
+            $yamlLoader->load('dashboard-open-items.yaml');
+        }
+
         $this->configurePersistence($config['objects'], $container);
 
         // PersistenceExtensionTrait creates EntityManager/ClassMetadata repositories,

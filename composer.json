@@ -45,7 +45,7 @@
     },
     "suggest": {
         "sulu/automation-bundle": "Allows scheduling automated publish/unpublish tasks for testimonials.",
-        "manuxi/sulu-dashboard-bundle": "Shows the ratings of the testimonials as a tile on the dashboard of the Sulu admin.",
+        "manuxi/sulu-dashboard-bundle": "Shows the ratings of the testimonials as a tile on the dashboard of the Sulu admin and lists testimonials that are not published in the tile \"Open drafts\" (1.8 and later).",
         "manuxi/sulu-admin-extras-bundle": "Stars, publish state and ghost locale as columns of the admin list (docs/admin-list.en.md)."
     },
     "autoload": {
