@@ -191,7 +191,7 @@ Multiple testimonials:
 
 ### Star Rating in Admin Lists
 
-If you have [SuluTweaksBundle](https://github.com/manuxi/SuluTweaksBundle) installed, you can enable star rating display in admin lists. See [Admin List Documentation](docs/admin-list.en.md).
+If you have [SuluAdminExtrasBundle](https://github.com/manuxi/SuluAdminExtrasBundle) installed, you can enable star rating display in admin lists. See [Admin List Documentation](docs/admin-list.en.md).
 
 ### Dashboard Tile
 

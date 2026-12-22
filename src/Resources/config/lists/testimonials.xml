@@ -19,13 +19,23 @@
             <condition>liveDimensionContent.locale = :locale AND liveDimensionContent.stage = 'live'</condition>
         </join>
     </joins>
-    <joins name="ghostDimensionContent">
+    <joins name="unlocalizedDimensionContent" ref="dimensionContent">
+        <join>
+            <entity-name>unlocalizedDimensionContent</entity-name>
+            <field-name>Manuxi\SuluTestimonialsBundle\Entity\Testimonial.dimensionContents</field-name>
+            <method>LEFT</method>
+            <condition>unlocalizedDimensionContent.locale IS NULL AND unlocalizedDimensionContent.stage = 'draft'
+                AND unlocalizedDimensionContent.version = 0
+            </condition>
+        </join>
+    </joins>
+    <joins name="ghostDimensionContent" ref="unlocalizedDimensionContent">
         <join>
             <entity-name>ghostDimensionContent</entity-name>
             <field-name>Manuxi\SuluTestimonialsBundle\Entity\Testimonial.dimensionContents</field-name>
             <method>LEFT</method>
-            <condition>ghostDimensionContent.locale = dimensionContent.ghostLocale AND ghostDimensionContent.stage =
-                'draft' AND ghostDimensionContent.version = 0 AND dimensionContent.locale IS NULL
+            <condition>ghostDimensionContent.locale = unlocalizedDimensionContent.ghostLocale AND
+                ghostDimensionContent.stage = 'draft' AND ghostDimensionContent.version = 0 AND dimensionContent IS NULL
             </condition>
         </join>
     </joins>

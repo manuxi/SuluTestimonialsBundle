@@ -4,32 +4,34 @@
 
 ## Rating Display in Admin Lists
 
-By default, the rating is displayed as a plain number in admin lists. You can enhance this with star ratings using the optional [SuluTweaksBundle](https://github.com/manuxi/SuluTweaksBundle).
+By default, the rating is displayed as a plain number in admin lists. Stars, the publish state and the ghost locale come from the optional [SuluAdminExtrasBundle](https://github.com/manuxi/SuluAdminExtrasBundle). It is not a requirement of this bundle.
 
-## Using SuluTweaksBundle (Optional)
+## Using SuluAdminExtrasBundle (optional)
 
 ### Installation
 
 ```bash
-composer require manuxi/sulu-tweaks-bundle
+composer require manuxi/sulu-admin-extras-bundle
 ```
 
-### Enable Star Rating Transformer
+Add and build the JavaScript of the AdminExtrasBundle in `assets/admin` as described in its README. Then do **not** import the JavaScript of this bundle as well: both register the field `star_rating`, and the admin stops after login with "The key "star_rating" has already been used".
 
-Edit `config/packages/sulu_tweaks.yaml`:
+### Configure the Star Rating Transformer
+
+`config/packages/sulu_admin_extras.yaml`:
 
 ```yaml
-sulu_tweaks:
+sulu_admin_extras:
     star_rating:
-        show_value: true      # Show numeric value next to stars
-        max_value: 10         # Must match your sulu_testimonials.rating.max_value
+        show_value: true      # show the number next to the stars
+        max_value: 10         # should match sulu_testimonials.rating.max_value
 ```
 
-### Activate in List Configuration
+### Enable in List Configuration
 
-The bundle includes commented transformer hints in the list XML files. To activate:
+The bundle includes commented transformer hints in the list XML files. To enable:
 
-**Option 1: Override in Project**
+**Option 1: Override in your project**
 
 Copy the list XML to your project and uncomment the transformer:
 
@@ -55,9 +57,9 @@ Then edit `config/lists/testimonials.xml`:
 </property>
 ```
 
-**Option 2: Using Global TweaksBundle Config**
+**Option 2: Use the global configuration**
 
-If `max_value` matches your global TweaksBundle config, you can omit the params:
+If `max_value` matches the global configuration of the AdminExtrasBundle, you can omit the params:
 
 ```xml
 <transformer type="star_rating"/>
@@ -75,14 +77,14 @@ With the star rating transformer enabled:
 | `5` | ★★⯪☆☆ (5/10) |
 | `10` | ★★★★★ (10/10) |
 
-## Other List Customizations
+## Other List Enhancements
 
 ### Publish State Indicator
 
-The bundle also supports the `publish_state_indicator` transformer from TweaksBundle:
+The transformer `publish_state_indicator` of the AdminExtrasBundle shows the state as a dot in a column of its own. In `testimonials.xml` it is already prepared at the property `publishedState` (commented out):
 
 ```xml
-<property name="publishedState" translation="sulu_admin.publish_state_indicator" visibility="always">
+<property name="publishedState" translation="sulu_admin.publish_state_indicator" type="string" visibility="always">
     <field-name>workflowPlace</field-name>
     <entity-name>dimensionContent</entity-name>
     <joins ref="dimensionContent"/>
@@ -90,20 +92,24 @@ The bundle also supports the `publish_state_indicator` transformer from TweaksBu
 </property>
 ```
 
+Colors and further options: `sulu_admin_extras.publish_state_indicator` (see the docs of the AdminExtrasBundle).
+
 ### Ghost Locale Indicator
 
-For multi-language setups:
+For multi-language setups, `ghost_locale_indicator` shows in a column of its own whether an entry is missing in the current locale:
 
 ```xml
-<property name="ghostLocale" translation="sulu_tweaks.ghost_locale" visibility="always">
+<property name="ghostLocale" translation="sulu_admin_extras.ghost_locale" visibility="always">
     <field-name>ghostLocale</field-name>
+    <entity-name>dimensionContent</entity-name>
+    <joins ref="dimensionContent"/>
     <transformer type="ghost_locale_indicator"/>
 </property>
 ```
 
-## Without SuluTweaksBundle
+## Without SuluAdminExtrasBundle
 
-If you don't want to install SuluTweaksBundle, you can create your own list field transformer. See [Sulu Documentation](https://docs.sulu.io/en/2.x/book/extend-admin.html#list-field-transformers) for details.
+Without the AdminExtrasBundle the rating stays a number. For a display of your own, write a list field transformer and register it in Sulu's `listFieldTransformerRegistry`.
 
 ## Bundle List Files
 
