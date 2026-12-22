@@ -98,6 +98,8 @@ Error: The key "star_rating" has already been used for another field
 3. Enable permissions for **Testimonials**
 4. Save and reload
 
+The admin API checks these permissions as well (since 1.11.1): a role without the testimonials permission gets 403, publishing and unpublishing need "Live". See [UPGRADE.md](UPGRADE.md).
+
 ## 🧶 Configuration
 
 Create `config/packages/sulu_testimonials.yaml`:
@@ -108,7 +110,6 @@ sulu_testimonials:
         max_value: 5            # 5 or 10 point scale
         default_value: 3        # Default rating for new testimonials
         use_star_symbols: true  # Show stars in admin dropdown
-        use_star_widget: false  # Use interactive star widget (future)
 ```
 
 See [Configuration Documentation](docs/configuration.en.md) for all options.

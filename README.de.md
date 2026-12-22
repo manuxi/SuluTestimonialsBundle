@@ -98,6 +98,8 @@ Error: The key "star_rating" has already been used for another field
 3. Berechtigungen für **Testimonials** aktivieren
 4. Speichern und neu laden
 
+Die Admin-API prüft diese Rechte ebenfalls (seit 1.11.1): Eine Rolle ohne Testimonials-Recht bekommt 403, Veröffentlichen und Zurückziehen brauchen „Live“. Siehe [UPGRADE.md](UPGRADE.md).
+
 ## 🧶 Konfiguration
 
 `config/packages/sulu_testimonials.yaml` erstellen:
@@ -108,7 +110,6 @@ sulu_testimonials:
         max_value: 5            # 5 oder 10 Punkte-Skala
         default_value: 3        # Standard-Bewertung für neue Testimonials
         use_star_symbols: true  # Sterne im Admin-Dropdown anzeigen
-        use_star_widget: false  # Interaktives Sterne-Widget (zukünftig)
 ```
 
 Siehe [Konfigurationsdokumentation](docs/configuration.de.md) für alle Optionen.

@@ -1,0 +1,25 @@
+# Upgrade
+
+## Unreleased (1.11.x)
+
+Patch release with a security fix. **Check the roles before you update:** the admin API of testimonials checks permissions now. Roles without testimonials permissions get 403 on testimonials after the update, also in places that worked before by accident.
+
+### Upgrade steps
+
+1. Before the update, go to Settings → User roles and open every role whose users work with testimonials. In the section "Testimonials" set the permissions of `sulu.testimonials.testimonials`:
+   - view: see the list and the form of testimonials, their versions, and testimonials in a selection field of a page;
+   - add, edit, delete: create, change and delete testimonials;
+   - live: publish and unpublish testimonials and remove a draft. Without it saving works, publishing gives 403.
+
+   The settings keep their own entry `sulu.testimonials.settings`.
+2. `composer update manuxi/sulu-testimonials-bundle`, then clear the caches of admin and website (`bin/adminconsole cache:clear`, `bin/websiteconsole cache:clear`).
+3. The project's `framework.default_locale` applies again. If the project relied on the bundle setting `en`, set `framework.default_locale: en` itself.
+4. If `config/packages/sulu_testimonials.yaml` contains `use_star_widget`, delete the line. The option never had an effect and is deprecated; it still works, but triggers a deprecation notice.
+
+| Request | Permission |
+|---|---|
+| `GET /admin/api/testimonials`, `GET …/{id}`, `GET …/{id}/versions` | view |
+| `POST /admin/api/testimonials` | add |
+| `PUT …/{id}`, `POST …/{id}?action=copy_locale` or `restore` | edit |
+| `DELETE …/{id}` | delete |
+| `POST`/`PUT` with `action=publish`, `POST …/{id}?action=unpublish` or `remove_draft` | live (in addition) |
