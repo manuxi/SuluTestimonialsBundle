@@ -2,7 +2,7 @@
 
 Earlier versions are described in the [releases on GitHub](https://github.com/manuxi/SuluTestimonialsBundle/releases) and in the commit history.
 
-## Unreleased
+## 1.11.1 (2026-12-22)
 
 > **Check your roles before updating.** Roles without testimonials permissions get 403 on testimonials after the update, and publishing needs the permission "live". Before, the admin API of testimonials checked no permissions at all. Give every role that works with testimonials the permissions of `sulu.testimonials.testimonials` (see UPGRADE.md).
 
