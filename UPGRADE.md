@@ -1,6 +1,6 @@
 # Upgrade
 
-## Unreleased (1.11.x)
+## 1.11.1
 
 Patch release with a security fix. **Check the roles before you update:** the admin API of testimonials checks permissions now. Roles without testimonials permissions get 403 on testimonials after the update, also in places that worked before by accident.
 
