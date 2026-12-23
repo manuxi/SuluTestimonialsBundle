@@ -211,6 +211,7 @@ class TestimonialsControllerSecurityTest extends TestCase
             'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr'], $urlWithParentPage, $keepWebspaces],
             'route without parent page, one target locale' => ['en', ['en'], null, $keepWebspacesAndLeaveOutUrl],
             'route without parent page, several target locales' => ['en,fr', ['en', 'fr'], null, $keepWebspacesAndLeaveOutUrl],
+            'empty url from old data' => ['en', ['en'], '', $keepWebspacesAndLeaveOutUrl],
         ];
     }
 
@@ -381,7 +382,8 @@ class TestimonialsControllerSecurityTest extends TestCase
     {
         return [
             'no src' => [[]],
-            'empty src' => [['src' => ' ']],
+            'empty src' => [['src' => '']],
+            'blank src' => [['src' => ' ']],
         ];
     }
 
@@ -422,6 +424,44 @@ class TestimonialsControllerSecurityTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame([['de', PermissionTypes::VIEW], ['en', PermissionTypes::EDIT]], $checked);
         $this->assertSame([['stage' => 'draft', 'locale' => 'de']], $sources);
+    }
+
+    /**
+     * Without src the locale of the request is the source: when that is empty too, Sulu answers 400.
+     */
+    public function testCopyLocaleWithoutSourceLocaleAndLocaleCopiesNothing(): void
+    {
+        $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->expects($this->never())->method('copy');
+
+        $this->expectException(MissingParameterException::class);
+        $this->expectExceptionMessage('Missing parameter locale');
+        $this->controller($this->entityManagerFindingTestimonial(), $this->createStub(SecurityCheckerInterface::class), $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => '', 'dest' => 'en']));
+    }
+
+    /**
+     * The response is resolved in a locale that was checked: without a locale in the request, in the source locale.
+     */
+    public function testCopyLocaleWithoutLocaleAnswersInTheSourceLocale(): void
+    {
+        $resolved = [];
+        $contentManager = $this->createStub(ContentManagerInterface::class);
+        $contentManager->method('resolve')->willReturnCallback(
+            function (Testimonial $testimonial, array $dimensionAttributes) use (&$resolved): DimensionContentInterface {
+                $resolved[] = $dimensionAttributes;
+
+                return $this->createStub(DimensionContentInterface::class);
+            }
+        );
+        $contentManager->method('normalize')->willReturn([]);
+        $contentManager->method('copy')->willReturn($this->createStub(DimensionContentInterface::class));
+
+        $response = $this->controller($this->entityManagerFindingTestimonial(), $this->createStub(SecurityCheckerInterface::class), $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => '', 'src' => 'nl', 'dest' => 'en']));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => 'nl']], $resolved);
     }
 
     public function testSavingWithoutPublishNeedsNoExtraPermission(): void

@@ -210,9 +210,10 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
                 }
 
                 $this->entityManager->flush();
+                // the locale of the request, or the source locale checked for view above when the request has none
                 $dimensionContent = $this->contentManager->resolve($testimonial, [
                     'stage' => DimensionContentInterface::STAGE_DRAFT,
-                    'locale' => $this->getLocale($request),
+                    'locale' => $this->getLocale($request) ?? $srcLocale,
                 ]);
 
                 return $this->handleView($this->view($this->normalize($testimonial, $dimensionContent)));
@@ -424,7 +425,8 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
      * Sulu copies the url with the locale (CopyLocalePageMessageHandler, CopyLocaleArticleMessageHandler): the route data
      * mapper builds the route of the target locale from the parent page in that locale. A route without parent page
      * (e.g. migrated from Sulu 2) normalizes to null, and the mandatory route field would fail with "Expected a route
-     * value". Then the url is left out as in Sulu's CopyPageMessageHandler: the target locale keeps its own route, a new
+     * value"; an empty url (old data under Sulu 3.0) fails the same way. Then the url is left out as in Sulu's
+     * CopyPageMessageHandler: the target locale keeps its own route, a new
      * locale gets a draft without url that needs one before it can be published.
      *
      * The webspaces stay with the target locale, as in Sulu's CopyLocaleArticleMessageHandler: the webspace of the source
@@ -441,7 +443,8 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
             'locale' => $srcLocale,
         ]);
 
-        if (null === ($this->contentManager->normalize($source)['url'] ?? null)) {
+        $url = $this->contentManager->normalize($source)['url'] ?? null;
+        if (null === $url || '' === $url) {
             $ignoredAttributes[] = 'url';
         }
 
