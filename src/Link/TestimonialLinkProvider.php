@@ -69,6 +69,11 @@ class TestimonialLinkProvider implements LinkProviderInterface
                 continue;
             }
 
+            if (null === $dimensionContent->getLocale()) {
+                // the aggregator fell back to the unlocalized row: no content in this locale, e.g. unpublished again
+                continue;
+            }
+
             $title = $dimensionContent->getTitle() ?? '';
             $url = $dimensionContent->getRoute()?->getSlug() ?? '';
             // Sulu 3 leaves workflowPlace empty on live rows, a live row is published by itself; the draft row keeps
