@@ -10,6 +10,7 @@ use Manuxi\SuluTestimonialsBundle\Admin\TestimonialsAdmin;
 use Manuxi\SuluTestimonialsBundle\Common\DoctrineListRepresentationFactory;
 use Manuxi\SuluTestimonialsBundle\Controller\Admin\TestimonialsController;
 use Manuxi\SuluTestimonialsBundle\Entity\Testimonial;
+use Manuxi\SuluTestimonialsBundle\Entity\TestimonialDimensionContent;
 use Manuxi\SuluTestimonialsBundle\Repository\TestimonialRepository;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,7 @@ use Sulu\Component\Security\SecuredControllerInterface;
 use Sulu\Content\Application\ContentManager\ContentManagerInterface;
 use Sulu\Content\Application\ContentWorkflow\ContentWorkflowInterface;
 use Sulu\Content\Domain\Model\DimensionContentInterface;
+use Sulu\Content\Domain\Model\WebspaceInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
@@ -200,13 +202,15 @@ class TestimonialsControllerSecurityTest extends TestCase
     public static function copyLocaleProvider(): array
     {
         $urlWithParentPage = ['page' => ['uuid' => 'page-1', 'path' => '/references'], 'suffix' => '/from-example'];
-        $leaveOutUrl = ['ignoredAttributes' => ['url']];
+        // the webspaces are never copied, as in Sulu's CopyLocaleArticleMessageHandler
+        $keepWebspaces = ['ignoredAttributes' => ['mainWebspace', 'additionalWebspaces']];
+        $keepWebspacesAndLeaveOutUrl = ['ignoredAttributes' => ['mainWebspace', 'additionalWebspaces', 'url']];
 
         return [
-            'direct API call with another target locale' => ['en', ['en'], $urlWithParentPage, []],
-            'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr'], $urlWithParentPage, []],
-            'route without parent page, one target locale' => ['en', ['en'], null, $leaveOutUrl],
-            'route without parent page, several target locales' => ['en,fr', ['en', 'fr'], null, $leaveOutUrl],
+            'direct API call with another target locale' => ['en', ['en'], $urlWithParentPage, $keepWebspaces],
+            'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr'], $urlWithParentPage, $keepWebspaces],
+            'route without parent page, one target locale' => ['en', ['en'], null, $keepWebspacesAndLeaveOutUrl],
+            'route without parent page, several target locales' => ['en,fr', ['en', 'fr'], null, $keepWebspacesAndLeaveOutUrl],
         ];
     }
 
@@ -214,7 +218,7 @@ class TestimonialsControllerSecurityTest extends TestCase
      * copy_locale writes into the target locales: the listener only checks Edit in the locale of the request.
      * As in the Sulu 2 version, every target locale gets its own copy. The url is copied as in Sulu's
      * CopyLocalePageMessageHandler, unless the source route cannot be normalized (no parent page): then it is left out
-     * as in Sulu's CopyPageMessageHandler, so the mandatory route does not fail.
+     * as in Sulu's CopyPageMessageHandler, so the mandatory route does not fail. The webspaces are never copied.
      *
      * @dataProvider copyLocaleProvider
      *
@@ -285,6 +289,17 @@ class TestimonialsControllerSecurityTest extends TestCase
         );
         // the source draft to decide about the url, then the testimonial in the locale of the request for the response
         $this->assertSame([['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => 'de']], $resolved);
+    }
+
+    /**
+     * The normalized attributes come from the getters: "mainWebspace" must match, or the webspace of the source locale
+     * would be copied after all. "additionalWebspaces" only exists on Sulu's article dimension; it is ignored as in
+     * Sulu's CopyLocaleArticleMessageHandler and has no effect here.
+     */
+    public function testTheIgnoredWebspaceAttributeMatchesTheDimensionContent(): void
+    {
+        $this->assertTrue(\is_subclass_of(TestimonialDimensionContent::class, WebspaceInterface::class));
+        $this->assertTrue(\method_exists(TestimonialDimensionContent::class, 'getMainWebspace'));
     }
 
     public function testCopyLocaleCopiesNothingWithoutEditInOneTargetLocale(): void

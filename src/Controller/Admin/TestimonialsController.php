@@ -427,20 +427,25 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
      * value". Then the url is left out as in Sulu's CopyPageMessageHandler: the target locale keeps its own route, a new
      * locale gets a draft without url that needs one before it can be published.
      *
-     * @return array{ignoredAttributes?: string[]}
+     * The webspaces stay with the target locale, as in Sulu's CopyLocaleArticleMessageHandler: the webspace of the source
+     * locale may not have the target locale.
+     *
+     * @return array{ignoredAttributes: string[]}
      */
     private function getCopyLocaleOptions(Testimonial $testimonial, string $srcLocale): array
     {
+        $ignoredAttributes = ['mainWebspace', 'additionalWebspaces'];
+
         $source = $this->contentManager->resolve($testimonial, [
             'stage' => DimensionContentInterface::STAGE_DRAFT,
             'locale' => $srcLocale,
         ]);
 
-        if (null !== ($this->contentManager->normalize($source)['url'] ?? null)) {
-            return [];
+        if (null === ($this->contentManager->normalize($source)['url'] ?? null)) {
+            $ignoredAttributes[] = 'url';
         }
 
-        return ['ignoredAttributes' => ['url']];
+        return ['ignoredAttributes' => $ignoredAttributes];
     }
 
     /**
