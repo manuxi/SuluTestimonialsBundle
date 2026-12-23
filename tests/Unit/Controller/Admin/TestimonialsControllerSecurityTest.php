@@ -195,26 +195,38 @@ class TestimonialsControllerSecurityTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, string[]}>
+     * @return array<string, array{string, string[], mixed, array<string, string[]>}>
      */
-    public static function destLocalesProvider(): array
+    public static function copyLocaleProvider(): array
     {
+        $urlWithParentPage = ['page' => ['uuid' => 'page-1', 'path' => '/references'], 'suffix' => '/from-example'];
+        $leaveOutUrl = ['ignoredAttributes' => ['url']];
+
         return [
-            'direct API call with another target locale' => ['en', ['en']],
-            'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr']],
+            'direct API call with another target locale' => ['en', ['en'], $urlWithParentPage, []],
+            'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr'], $urlWithParentPage, []],
+            'route without parent page, one target locale' => ['en', ['en'], null, $leaveOutUrl],
+            'route without parent page, several target locales' => ['en,fr', ['en', 'fr'], null, $leaveOutUrl],
         ];
     }
 
     /**
      * copy_locale writes into the target locales: the listener only checks Edit in the locale of the request.
-     * As in the Sulu 2 version, every target locale gets its own copy.
+     * As in the Sulu 2 version, every target locale gets its own copy. The url is copied as in Sulu's
+     * CopyLocalePageMessageHandler, unless the source route cannot be normalized (no parent page): then it is left out
+     * as in Sulu's CopyPageMessageHandler, so the mandatory route does not fail.
      *
-     * @dataProvider destLocalesProvider
+     * @dataProvider copyLocaleProvider
      *
-     * @param string[] $expectedLocales
+     * @param string[]                $expectedLocales
+     * @param array<string, string[]> $expectedOptions
      */
-    public function testCopyLocaleChecksAndCopiesEveryTargetLocale(string $dest, array $expectedLocales): void
-    {
+    public function testCopyLocaleChecksAndCopiesEveryTargetLocale(
+        string $dest,
+        array $expectedLocales,
+        mixed $sourceUrl,
+        array $expectedOptions,
+    ): void {
         $checked = [];
         $securityChecker = $this->createStub(SecurityCheckerInterface::class);
         $securityChecker->method('checkPermission')->willReturnCallback(
@@ -225,21 +237,30 @@ class TestimonialsControllerSecurityTest extends TestCase
             }
         );
 
+        $source = $this->createStub(DimensionContentInterface::class);
+        $requested = $this->createStub(DimensionContentInterface::class);
+        $resolved = [];
         $copied = [];
         $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->method('resolve')->willReturnCallback(
+            static function (Testimonial $testimonial, array $dimensionAttributes) use (&$resolved, $source, $requested): DimensionContentInterface {
+                $resolved[] = $dimensionAttributes;
+
+                return 1 === \count($resolved) ? $source : $requested;
+            }
+        );
+        $contentManager->method('normalize')->willReturnCallback(
+            static fn (DimensionContentInterface $dimensionContent): array => $dimensionContent === $source
+                ? ['title' => 'From example', 'url' => $sourceUrl]
+                : ['locale' => 'de'],
+        );
         $contentManager->method('copy')->willReturnCallback(
-            function (Testimonial $source, array $sourceAttributes, Testimonial $target, array $targetAttributes) use (&$copied): DimensionContentInterface {
-                $copied[] = [$sourceAttributes, $targetAttributes];
+            function (Testimonial $sourceEntity, array $sourceAttributes, Testimonial $target, array $targetAttributes, array $options) use (&$copied): DimensionContentInterface {
+                $copied[] = [$sourceAttributes, $targetAttributes, $options];
 
                 return $this->createStub(DimensionContentInterface::class);
             }
         );
-        $contentManager->expects($this->once())
-            ->method('resolve')
-            // the response holds the testimonial in the locale of the request, not in the source locale
-            ->with($this->isInstanceOf(Testimonial::class), ['stage' => 'draft', 'locale' => 'de'])
-            ->willReturn($this->createStub(DimensionContentInterface::class));
-        $contentManager->method('normalize')->willReturn([]);
 
         $entityManager = $this->entityManagerFindingTestimonial();
         $entityManager->expects($this->once())->method('flush');
@@ -256,9 +277,14 @@ class TestimonialsControllerSecurityTest extends TestCase
             $checked,
         );
         $this->assertSame(
-            \array_map(static fn (string $locale): array => [['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => $locale]], $expectedLocales),
+            \array_map(
+                static fn (string $locale): array => [['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => $locale], $expectedOptions],
+                $expectedLocales,
+            ),
             $copied,
         );
+        // the source draft to decide about the url, then the testimonial in the locale of the request for the response
+        $this->assertSame([['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => 'de']], $resolved);
     }
 
     public function testCopyLocaleCopiesNothingWithoutEditInOneTargetLocale(): void

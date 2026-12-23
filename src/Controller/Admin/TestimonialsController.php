@@ -192,6 +192,7 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
                     );
                 }
 
+                $copyOptions = $this->getCopyLocaleOptions($testimonial, $srcLocale);
                 foreach ($destLocales as $destLocale) {
                     $this->contentManager->copy(
                         $testimonial,
@@ -203,7 +204,8 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
                         [
                             'stage' => DimensionContentInterface::STAGE_DRAFT,
                             'locale' => $destLocale,
-                        ]
+                        ],
+                        $copyOptions,
                     );
                 }
 
@@ -416,6 +418,29 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
             new SecurityCondition($this->getSecurityContext(), $this->getLocale($request)),
             $permission,
         );
+    }
+
+    /**
+     * Sulu copies the url with the locale (CopyLocalePageMessageHandler, CopyLocaleArticleMessageHandler): the route data
+     * mapper builds the route of the target locale from the parent page in that locale. A route without parent page
+     * (e.g. migrated from Sulu 2) normalizes to null, and the mandatory route field would fail with "Expected a route
+     * value". Then the url is left out as in Sulu's CopyPageMessageHandler: the target locale keeps its own route, a new
+     * locale gets a draft without url that needs one before it can be published.
+     *
+     * @return array{ignoredAttributes?: string[]}
+     */
+    private function getCopyLocaleOptions(Testimonial $testimonial, string $srcLocale): array
+    {
+        $source = $this->contentManager->resolve($testimonial, [
+            'stage' => DimensionContentInterface::STAGE_DRAFT,
+            'locale' => $srcLocale,
+        ]);
+
+        if (null !== ($this->contentManager->normalize($source)['url'] ?? null)) {
+            return [];
+        }
+
+        return ['ignoredAttributes' => ['url']];
     }
 
     /**
