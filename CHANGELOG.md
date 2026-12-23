@@ -2,7 +2,7 @@
 
 Earlier versions are described in the [releases on GitHub](https://github.com/manuxi/SuluTestimonialsBundle/releases) and in the commit history.
 
-## Unreleased
+## 1.11.2 (2026-12-24)
 
 ### Security
 
