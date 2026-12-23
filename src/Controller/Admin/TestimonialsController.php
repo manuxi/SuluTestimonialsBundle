@@ -17,6 +17,7 @@ use Manuxi\SuluTestimonialsBundle\Entity\TestimonialDimensionContent;
 use Sulu\Bundle\ActivityBundle\Application\Collector\DomainEventCollectorInterface;
 use Sulu\Bundle\TrashBundle\Application\TrashManager\TrashManagerInterface;
 use Sulu\Component\Rest\AbstractRestController;
+use Sulu\Component\Rest\Exception\MissingParameterException;
 use Sulu\Component\Rest\Exception\RestException;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilder;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilderFactoryInterface;
@@ -175,20 +176,42 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
 
         switch ($action) {
             case 'copy_locale':
-                $dimensionContent = $this->contentManager->copy(
-                    $testimonial,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('src'),
-                    ],
-                    $testimonial,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('dest'),
-                    ]
+                // as in the Sulu 2 version: dest may list several locales, comma separated
+                $srcLocale = $this->getSrcLocale($request);
+                $destLocales = $this->getDestLocales($request);
+
+                // the security listener only checks the locale of the request
+                $this->securityChecker->checkPermission(
+                    new SecurityCondition($this->getSecurityContext(), $srcLocale),
+                    PermissionTypes::VIEW,
                 );
+                foreach ($destLocales as $destLocale) {
+                    $this->securityChecker->checkPermission(
+                        new SecurityCondition($this->getSecurityContext(), $destLocale),
+                        PermissionTypes::EDIT,
+                    );
+                }
+
+                foreach ($destLocales as $destLocale) {
+                    $this->contentManager->copy(
+                        $testimonial,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $srcLocale,
+                        ],
+                        $testimonial,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $destLocale,
+                        ]
+                    );
+                }
 
                 $this->entityManager->flush();
+                $dimensionContent = $this->contentManager->resolve($testimonial, [
+                    'stage' => DimensionContentInterface::STAGE_DRAFT,
+                    'locale' => $this->getLocale($request),
+                ]);
 
                 return $this->handleView($this->view($this->normalize($testimonial, $dimensionContent)));
 
@@ -393,6 +416,46 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
             new SecurityCondition($this->getSecurityContext(), $this->getLocale($request)),
             $permission,
         );
+    }
+
+    /**
+     * Read from the query like Sulu's RequestParametersTrait, but without the Request::get() deprecated in Symfony 7.4.
+     * Without src the locale of the request is the source, as in the Sulu 2 version (getRequestParameter with the
+     * locale as default) and in Sulu's PageController and ArticleController (src ?: locale).
+     */
+    private function getSrcLocale(Request $request): string
+    {
+        $srcLocale = \trim($request->query->getString('src'));
+        if ('' !== $srcLocale) {
+            return $srcLocale;
+        }
+
+        $locale = $this->getLocale($request);
+        if (null === $locale) {
+            throw new MissingParameterException(static::class, 'locale');
+        }
+
+        return $locale;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getDestLocales(Request $request): array
+    {
+        $destLocales = [];
+        foreach (\explode(',', $request->query->getString('dest')) as $destLocale) {
+            $destLocale = \trim($destLocale);
+            if ('' !== $destLocale) {
+                $destLocales[$destLocale] = $destLocale;
+            }
+        }
+
+        if ([] === $destLocales) {
+            throw new MissingParameterException(static::class, 'dest');
+        }
+
+        return \array_values($destLocales);
     }
 
     protected function getDimensionAttributes(Request $request): array

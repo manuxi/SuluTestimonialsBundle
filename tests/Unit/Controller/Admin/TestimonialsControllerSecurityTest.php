@@ -10,10 +10,13 @@ use Manuxi\SuluTestimonialsBundle\Admin\TestimonialsAdmin;
 use Manuxi\SuluTestimonialsBundle\Common\DoctrineListRepresentationFactory;
 use Manuxi\SuluTestimonialsBundle\Controller\Admin\TestimonialsController;
 use Manuxi\SuluTestimonialsBundle\Entity\Testimonial;
+use Manuxi\SuluTestimonialsBundle\Repository\TestimonialRepository;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Sulu\Bundle\ActivityBundle\Application\Collector\DomainEventCollectorInterface;
 use Sulu\Bundle\SecurityBundle\EventListener\SuluSecurityListener;
 use Sulu\Bundle\TrashBundle\Application\TrashManager\TrashManagerInterface;
+use Sulu\Component\Rest\Exception\MissingParameterException;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilderFactoryInterface;
 use Sulu\Component\Rest\ListBuilder\Metadata\FieldDescriptorFactoryInterface;
 use Sulu\Component\Rest\RestHelperInterface;
@@ -23,7 +26,9 @@ use Sulu\Component\Security\Authorization\SecurityCondition;
 use Sulu\Component\Security\SecuredControllerInterface;
 use Sulu\Content\Application\ContentManager\ContentManagerInterface;
 use Sulu\Content\Application\ContentWorkflow\ContentWorkflowInterface;
+use Sulu\Content\Domain\Model\DimensionContentInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -169,7 +174,6 @@ class TestimonialsControllerSecurityTest extends TestCase
     public static function otherActionProvider(): array
     {
         return [
-            'copy locale' => ['copy_locale'],
             'restore' => ['restore'],
         ];
     }
@@ -188,6 +192,195 @@ class TestimonialsControllerSecurityTest extends TestCase
         $this->expectExceptionMessage('reached the action');
         $this->controller($entityManager, $securityChecker)
             ->postTriggerAction('uuid-1', new Request(['action' => $action, 'locale' => 'de']));
+    }
+
+    /**
+     * @return array<string, array{string, string[]}>
+     */
+    public static function destLocalesProvider(): array
+    {
+        return [
+            'direct API call with another target locale' => ['en', ['en']],
+            'several target locales, comma separated' => [' en, fr,,en ', ['en', 'fr']],
+        ];
+    }
+
+    /**
+     * copy_locale writes into the target locales: the listener only checks Edit in the locale of the request.
+     * As in the Sulu 2 version, every target locale gets its own copy.
+     *
+     * @dataProvider destLocalesProvider
+     *
+     * @param string[] $expectedLocales
+     */
+    public function testCopyLocaleChecksAndCopiesEveryTargetLocale(string $dest, array $expectedLocales): void
+    {
+        $checked = [];
+        $securityChecker = $this->createStub(SecurityCheckerInterface::class);
+        $securityChecker->method('checkPermission')->willReturnCallback(
+            static function (SecurityCondition $condition, string $permission) use (&$checked): bool {
+                $checked[] = [$condition->getSecurityContext(), $condition->getLocale(), $permission];
+
+                return true;
+            }
+        );
+
+        $copied = [];
+        $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->method('copy')->willReturnCallback(
+            function (Testimonial $source, array $sourceAttributes, Testimonial $target, array $targetAttributes) use (&$copied): DimensionContentInterface {
+                $copied[] = [$sourceAttributes, $targetAttributes];
+
+                return $this->createStub(DimensionContentInterface::class);
+            }
+        );
+        $contentManager->expects($this->once())
+            ->method('resolve')
+            // the response holds the testimonial in the locale of the request, not in the source locale
+            ->with($this->isInstanceOf(Testimonial::class), ['stage' => 'draft', 'locale' => 'de'])
+            ->willReturn($this->createStub(DimensionContentInterface::class));
+        $contentManager->method('normalize')->willReturn([]);
+
+        $entityManager = $this->entityManagerFindingTestimonial();
+        $entityManager->expects($this->once())->method('flush');
+
+        $response = $this->controller($entityManager, $securityChecker, $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => 'de', 'src' => 'nl', 'dest' => $dest]));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(
+            \array_merge(
+                [[Testimonial::SECURITY_CONTEXT, 'nl', PermissionTypes::VIEW]],
+                \array_map(static fn (string $locale): array => [Testimonial::SECURITY_CONTEXT, $locale, PermissionTypes::EDIT], $expectedLocales),
+            ),
+            $checked,
+        );
+        $this->assertSame(
+            \array_map(static fn (string $locale): array => [['stage' => 'draft', 'locale' => 'nl'], ['stage' => 'draft', 'locale' => $locale]], $expectedLocales),
+            $copied,
+        );
+    }
+
+    public function testCopyLocaleCopiesNothingWithoutEditInOneTargetLocale(): void
+    {
+        $securityChecker = $this->createStub(SecurityCheckerInterface::class);
+        $securityChecker->method('checkPermission')->willReturnCallback(
+            static function (SecurityCondition $condition): bool {
+                if ('fr' === $condition->getLocale()) {
+                    throw new AccessDeniedException();
+                }
+
+                return true;
+            }
+        );
+
+        $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->expects($this->never())->method('copy');
+
+        $this->expectException(AccessDeniedException::class);
+        $this->controller($this->entityManagerFindingTestimonial(), $securityChecker, $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => 'de', 'src' => 'de', 'dest' => 'en,fr']));
+    }
+
+    public function testCopyLocaleNeedsViewInTheSourceLocale(): void
+    {
+        $securityChecker = $this->createStub(SecurityCheckerInterface::class);
+        $securityChecker->method('checkPermission')->willReturnCallback(
+            static function (SecurityCondition $condition, string $permission): bool {
+                if ('nl' === $condition->getLocale() && PermissionTypes::VIEW === $permission) {
+                    throw new AccessDeniedException();
+                }
+
+                return true;
+            }
+        );
+
+        $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->expects($this->never())->method('copy');
+
+        $this->expectException(AccessDeniedException::class);
+        $this->controller($this->entityManagerFindingTestimonial(), $securityChecker, $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => 'de', 'src' => 'nl', 'dest' => 'de']));
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function missingTargetLocaleProvider(): array
+    {
+        return [
+            'no dest' => [['src' => 'de']],
+            'empty dest' => [['src' => 'de', 'dest' => ' , ']],
+        ];
+    }
+
+    /**
+     * dest is required, as in the Sulu 2 version. Sulu answers a MissingParameterException with 400 (sulu_core, fos_rest
+     * exception codes).
+     *
+     * @dataProvider missingTargetLocaleProvider
+     *
+     * @param array<string, string> $query
+     */
+    public function testCopyLocaleWithoutTargetLocaleCopiesNothing(array $query): void
+    {
+        $contentManager = $this->createMock(ContentManagerInterface::class);
+        $contentManager->expects($this->never())->method('copy');
+
+        $this->expectException(MissingParameterException::class);
+        $this->expectExceptionMessage('Missing parameter dest');
+        $this->controller($this->entityManagerFindingTestimonial(), $this->createStub(SecurityCheckerInterface::class), $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => 'de'] + $query));
+    }
+
+    /**
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function missingSourceLocaleProvider(): array
+    {
+        return [
+            'no src' => [[]],
+            'empty src' => [['src' => ' ']],
+        ];
+    }
+
+    /**
+     * Without src the locale of the request is the source, as in the Sulu 2 version and in Sulu's page and article API.
+     *
+     * @dataProvider missingSourceLocaleProvider
+     *
+     * @param array<string, string> $query
+     */
+    public function testCopyLocaleWithoutSourceLocaleCopiesFromTheLocaleOfTheRequest(array $query): void
+    {
+        $checked = [];
+        $securityChecker = $this->createStub(SecurityCheckerInterface::class);
+        $securityChecker->method('checkPermission')->willReturnCallback(
+            static function (SecurityCondition $condition, string $permission) use (&$checked): bool {
+                $checked[] = [$condition->getLocale(), $permission];
+
+                return true;
+            }
+        );
+
+        $sources = [];
+        $contentManager = $this->createStub(ContentManagerInterface::class);
+        $contentManager->method('resolve')->willReturn($this->createStub(DimensionContentInterface::class));
+        $contentManager->method('normalize')->willReturn([]);
+        $contentManager->method('copy')->willReturnCallback(
+            function (Testimonial $source, array $sourceAttributes) use (&$sources): DimensionContentInterface {
+                $sources[] = $sourceAttributes;
+
+                return $this->createStub(DimensionContentInterface::class);
+            }
+        );
+
+        $response = $this->controller($this->entityManagerFindingTestimonial(), $securityChecker, $contentManager)
+            ->postTriggerAction('uuid-1', new Request(['action' => 'copy_locale', 'locale' => 'de', 'dest' => 'en'] + $query));
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame([['de', PermissionTypes::VIEW], ['en', PermissionTypes::EDIT]], $checked);
+        $this->assertSame([['stage' => 'draft', 'locale' => 'de']], $sources);
     }
 
     public function testSavingWithoutPublishNeedsNoExtraPermission(): void
@@ -230,20 +423,40 @@ class TestimonialsControllerSecurityTest extends TestCase
         return $contexts[TestimonialsAdmin::SULU_ADMIN_SECURITY_SYSTEM]['Testimonials'];
     }
 
+    /**
+     * @return EntityManagerInterface&MockObject
+     */
+    private function entityManagerFindingTestimonial(): EntityManagerInterface
+    {
+        $repository = $this->createStub(TestimonialRepository::class);
+        $repository->method('findById')->willReturn(new Testimonial('uuid-1'));
+
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->method('getRepository')->willReturn($repository);
+
+        return $entityManager;
+    }
+
     private function controllerWithoutConstructor(): TestimonialsController
     {
         return (new \ReflectionClass(TestimonialsController::class))->newInstanceWithoutConstructor();
     }
 
-    private function controller(EntityManagerInterface $entityManager, SecurityCheckerInterface $securityChecker): TestimonialsController
-    {
+    private function controller(
+        EntityManagerInterface $entityManager,
+        SecurityCheckerInterface $securityChecker,
+        ?ContentManagerInterface $contentManager = null,
+    ): TestimonialsController {
+        $viewHandler = $this->createStub(ViewHandlerInterface::class);
+        $viewHandler->method('handle')->willReturn(new Response());
+
         return new TestimonialsController(
-            $this->createStub(ViewHandlerInterface::class),
+            $viewHandler,
             $this->createStub(TokenStorageInterface::class),
             $this->createStub(FieldDescriptorFactoryInterface::class),
             $this->createStub(DoctrineListBuilderFactoryInterface::class),
             $this->createStub(RestHelperInterface::class),
-            $this->createStub(ContentManagerInterface::class),
+            $contentManager ?? $this->createStub(ContentManagerInterface::class),
             $entityManager,
             $this->createStub(DoctrineListRepresentationFactory::class),
             $this->createStub(DomainEventCollectorInterface::class),
