@@ -98,7 +98,7 @@ Error: The key "star_rating" has already been used for another field
 3. Enable permissions for **Testimonials**
 4. Save and reload
 
-The admin API checks these permissions as well (since 1.11.1): a role without the testimonials permission gets 403, publishing and unpublishing need "Live". See [UPGRADE.md](UPGRADE.md).
+The admin API checks these permissions as well (since 1.11.1): a role without the testimonials permission gets 403, publishing and unpublishing need "Live". Copying into another locale needs "Edit" in every target locale and "View" in the source locale as well (since 1.11.2). See [UPGRADE.md](UPGRADE.md).
 
 ## 🧶 Configuration
 
