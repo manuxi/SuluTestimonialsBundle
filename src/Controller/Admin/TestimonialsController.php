@@ -17,6 +17,7 @@ use Manuxi\SuluTestimonialsBundle\Entity\TestimonialDimensionContent;
 use Sulu\Bundle\ActivityBundle\Application\Collector\DomainEventCollectorInterface;
 use Sulu\Bundle\TrashBundle\Application\TrashManager\TrashManagerInterface;
 use Sulu\Component\Rest\AbstractRestController;
+use Sulu\Component\Rest\Exception\MissingParameterException;
 use Sulu\Component\Rest\Exception\RestException;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilder;
 use Sulu\Component\Rest\ListBuilder\Doctrine\DoctrineListBuilderFactoryInterface;
@@ -175,20 +176,45 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
 
         switch ($action) {
             case 'copy_locale':
-                $dimensionContent = $this->contentManager->copy(
-                    $testimonial,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('src'),
-                    ],
-                    $testimonial,
-                    [
-                        'stage' => DimensionContentInterface::STAGE_DRAFT,
-                        'locale' => $request->query->get('dest'),
-                    ]
+                // as in the Sulu 2 version: dest may list several locales, comma separated
+                $srcLocale = $this->getSrcLocale($request);
+                $destLocales = $this->getDestLocales($request);
+
+                // the security listener only checks the locale of the request
+                $this->securityChecker->checkPermission(
+                    new SecurityCondition($this->getSecurityContext(), $srcLocale),
+                    PermissionTypes::VIEW,
                 );
+                foreach ($destLocales as $destLocale) {
+                    $this->securityChecker->checkPermission(
+                        new SecurityCondition($this->getSecurityContext(), $destLocale),
+                        PermissionTypes::EDIT,
+                    );
+                }
+
+                $copyOptions = $this->getCopyLocaleOptions($testimonial, $srcLocale);
+                foreach ($destLocales as $destLocale) {
+                    $this->contentManager->copy(
+                        $testimonial,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $srcLocale,
+                        ],
+                        $testimonial,
+                        [
+                            'stage' => DimensionContentInterface::STAGE_DRAFT,
+                            'locale' => $destLocale,
+                        ],
+                        $copyOptions,
+                    );
+                }
 
                 $this->entityManager->flush();
+                // the locale of the request, or the source locale checked for view above when the request has none
+                $dimensionContent = $this->contentManager->resolve($testimonial, [
+                    'stage' => DimensionContentInterface::STAGE_DRAFT,
+                    'locale' => $this->getLocale($request) ?? $srcLocale,
+                ]);
 
                 return $this->handleView($this->view($this->normalize($testimonial, $dimensionContent)));
 
@@ -393,6 +419,76 @@ class TestimonialsController extends AbstractRestController implements SecuredCo
             new SecurityCondition($this->getSecurityContext(), $this->getLocale($request)),
             $permission,
         );
+    }
+
+    /**
+     * Sulu copies the url with the locale (CopyLocalePageMessageHandler, CopyLocaleArticleMessageHandler): the route data
+     * mapper builds the route of the target locale from the parent page in that locale. A route without parent page
+     * (e.g. migrated from Sulu 2) normalizes to null, and the mandatory route field would fail with "Expected a route
+     * value"; an empty url (old data under Sulu 3.0) fails the same way. Then the url is left out as in Sulu's
+     * CopyPageMessageHandler: the target locale keeps its own route, a new
+     * locale gets a draft without url that needs one before it can be published.
+     *
+     * The webspaces stay with the target locale, as in Sulu's CopyLocaleArticleMessageHandler: the webspace of the source
+     * locale may not have the target locale.
+     *
+     * @return array{ignoredAttributes: string[]}
+     */
+    private function getCopyLocaleOptions(Testimonial $testimonial, string $srcLocale): array
+    {
+        $ignoredAttributes = ['mainWebspace', 'additionalWebspaces'];
+
+        $source = $this->contentManager->resolve($testimonial, [
+            'stage' => DimensionContentInterface::STAGE_DRAFT,
+            'locale' => $srcLocale,
+        ]);
+
+        $url = $this->contentManager->normalize($source)['url'] ?? null;
+        if (null === $url || '' === $url) {
+            $ignoredAttributes[] = 'url';
+        }
+
+        return ['ignoredAttributes' => $ignoredAttributes];
+    }
+
+    /**
+     * Read from the query like Sulu's RequestParametersTrait, but without the Request::get() deprecated in Symfony 7.4.
+     * Without src the locale of the request is the source, as in the Sulu 2 version (getRequestParameter with the
+     * locale as default) and in Sulu's PageController and ArticleController (src ?: locale).
+     */
+    private function getSrcLocale(Request $request): string
+    {
+        $srcLocale = \trim($request->query->getString('src'));
+        if ('' !== $srcLocale) {
+            return $srcLocale;
+        }
+
+        $locale = $this->getLocale($request);
+        if (null === $locale) {
+            throw new MissingParameterException(static::class, 'locale');
+        }
+
+        return $locale;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getDestLocales(Request $request): array
+    {
+        $destLocales = [];
+        foreach (\explode(',', $request->query->getString('dest')) as $destLocale) {
+            $destLocale = \trim($destLocale);
+            if ('' !== $destLocale) {
+                $destLocales[$destLocale] = $destLocale;
+            }
+        }
+
+        if ([] === $destLocales) {
+            throw new MissingParameterException(static::class, 'dest');
+        }
+
+        return \array_values($destLocales);
     }
 
     protected function getDimensionAttributes(Request $request): array

@@ -98,7 +98,7 @@ Error: The key "star_rating" has already been used for another field
 3. Berechtigungen für **Testimonials** aktivieren
 4. Speichern und neu laden
 
-Die Admin-API prüft diese Rechte ebenfalls (seit 1.11.1): Eine Rolle ohne Testimonials-Recht bekommt 403, Veröffentlichen und Zurückziehen brauchen „Live“. Siehe [UPGRADE.md](UPGRADE.md).
+Die Admin-API prüft diese Rechte ebenfalls (seit 1.11.1): Eine Rolle ohne Testimonials-Recht bekommt 403, Veröffentlichen und Zurückziehen brauchen „Live“. Das Kopieren in eine andere Sprache braucht zusätzlich „Bearbeiten“ in jeder Zielsprache und „Anzeigen“ in der Quellsprache (seit 1.11.2). Siehe [UPGRADE.md](UPGRADE.md).
 
 ## 🧶 Konfiguration
 

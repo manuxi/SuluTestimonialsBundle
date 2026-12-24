@@ -75,11 +75,13 @@ class TestimonialLinkProviderTest extends TestCase
 
         $content1 = $this->prophesize(TestimonialDimensionContent::class);
         $content1->getTitle()->willReturn('Test 1');
+        $content1->getLocale()->willReturn('en');
         $content1->getRoute()->willReturn(null); // Simple case
         $content1->getWorkflowPlace()->willReturn(WorkflowInterface::WORKFLOW_PLACE_PUBLISHED);
 
         $content2 = $this->prophesize(TestimonialDimensionContent::class);
         $content2->getTitle()->willReturn('Test 2');
+        $content2->getLocale()->willReturn('en');
 
         $mockRoute = $this->prophesize(\Sulu\Route\Domain\Model\Route::class);
         $mockRoute->getSlug()->willReturn('/test-2');
@@ -122,6 +124,7 @@ class TestimonialLinkProviderTest extends TestCase
 
         $content = $this->prophesize(TestimonialDimensionContent::class);
         $content->getTitle()->willReturn('Live');
+        $content->getLocale()->willReturn('en');
         $content->getRoute()->willReturn(null);
         $content->getWorkflowPlace()->willReturn(null);
         $content->getWorkflowPublished()->willReturn(null);
@@ -145,12 +148,14 @@ class TestimonialLinkProviderTest extends TestCase
 
         $changedDraft = $this->prophesize(TestimonialDimensionContent::class);
         $changedDraft->getTitle()->willReturn('Changed after publishing');
+        $changedDraft->getLocale()->willReturn('en');
         $changedDraft->getRoute()->willReturn(null);
         $changedDraft->getWorkflowPlace()->willReturn(WorkflowInterface::WORKFLOW_PLACE_DRAFT);
         $changedDraft->getWorkflowPublished()->willReturn(new \DateTimeImmutable('2026-12-01'));
 
         $draft = $this->prophesize(TestimonialDimensionContent::class);
         $draft->getTitle()->willReturn('Never published');
+        $draft->getLocale()->willReturn('en');
         $draft->getRoute()->willReturn(null);
         $draft->getWorkflowPlace()->willReturn(WorkflowInterface::WORKFLOW_PLACE_DRAFT);
         $draft->getWorkflowPublished()->willReturn(null);
@@ -173,6 +178,7 @@ class TestimonialLinkProviderTest extends TestCase
 
         $content = $this->prophesize(TestimonialDimensionContent::class);
         $content->getTitle()->willReturn('Present');
+        $content->getLocale()->willReturn('en');
         $content->getRoute()->willReturn(null);
         $content->getWorkflowPlace()->willReturn(null);
         $content->getWorkflowPublished()->willReturn(null);
@@ -184,6 +190,35 @@ class TestimonialLinkProviderTest extends TestCase
 
         $this->assertCount(1, $links);
         $this->assertSame('2', $links[0]->getId());
+    }
+
+    /**
+     * Without a row in the locale the aggregator returns the unlocalized row (locale null), e.g. after unpublishing.
+     */
+    public function testContentWithoutLocaleIsSkipped(): void
+    {
+        $unlocalized = $this->testimonial('1');
+        $present = $this->testimonial('2');
+        $this->testimonialRepository->findBy(['id' => ['1', '2']])->willReturn([$unlocalized, $present]);
+
+        $withoutLocale = $this->prophesize(TestimonialDimensionContent::class);
+        $withoutLocale->getLocale()->willReturn(null);
+        $withoutLocale->getTitle()->shouldNotBeCalled();
+
+        $content = $this->prophesize(TestimonialDimensionContent::class);
+        $content->getTitle()->willReturn('Present');
+        $content->getLocale()->willReturn('en');
+        $content->getRoute()->willReturn(null);
+        $content->getWorkflowPublished()->willReturn(null);
+
+        $this->contentAggregator->aggregate($unlocalized, Argument::any())->willReturn($withoutLocale->reveal());
+        $this->contentAggregator->aggregate($present, Argument::any())->willReturn($content->reveal());
+
+        $links = iterator_to_array($this->linkProvider->preload(['1', '2'], 'en', true), false);
+
+        $this->assertCount(1, $links);
+        $this->assertSame('2', $links[0]->getId());
+        $this->assertSame('Present', $links[0]->getTitle());
     }
 
     public function testOtherErrorsAreNotSwallowed(): void

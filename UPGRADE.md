@@ -1,5 +1,13 @@
 # Upgrade
 
+## 1.11.2
+
+Copying a testimonial into another locale (`action=copy_locale`) needs the permission "edit" in every target locale and "view" in the source locale. A role that may edit testimonials only in some locales can no longer copy into the others. Nothing to do if the roles grant view and edit in all locales.
+
+`dest` may list several locales, comma separated (`dest=en,fr`); each gets its own copy. `dest` is required, without it the request gives 400; without `src` the locale of the request is copied, without `src` and `locale` the request gives 400. A URL without parent page (e.g. migrated from Sulu 2) or an empty URL is not copied: set the URL of a new locale before publishing it.
+
+The webspace settings (`mainWebspace`) are no longer copied with a locale: the target locale keeps its own.
+
 ## 1.11.1
 
 Patch release with a security fix. **Check the roles before you update:** the admin API of testimonials checks permissions now. Roles without testimonials permissions get 403 on testimonials after the update, also in places that worked before by accident.
@@ -20,6 +28,6 @@ Patch release with a security fix. **Check the roles before you update:** the ad
 |---|---|
 | `GET /admin/api/testimonials`, `GET …/{id}`, `GET …/{id}/versions` | view |
 | `POST /admin/api/testimonials` | add |
-| `PUT …/{id}`, `POST …/{id}?action=copy_locale` or `restore` | edit |
+| `PUT …/{id}`, `POST …/{id}?action=copy_locale` or `restore` | edit (`copy_locale` since 1.11.2 also edit in every target locale `dest` and view in the source locale `src`) |
 | `DELETE …/{id}` | delete |
 | `POST`/`PUT` with `action=publish`, `POST …/{id}?action=unpublish` or `remove_draft` | live (in addition) |
